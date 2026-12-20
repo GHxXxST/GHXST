@@ -17,13 +17,9 @@ services:
         generateValue: true
       - key: GHXST_CHAT_DB
         value: /var/data/ghxst.sqlite3
-      - key: GHXST_LLM_PROVIDER
-        value: openai_compatible
-      - key: GHXST_LLM_BASE_URL
-        value: https://api.openai.com/v1
-      - key: GHXST_LLM_MODEL
-        value: gpt-4.1-mini
-      - key: GHXST_LLM_API_KEY
-        sync: false
-      - key: GHXST_BACKGROUND_LEARNING_ENABLED
-        value: "false"
+      - key: GHXST_MODEL_PATH
+        value: /var/data/models/ghxst.gguf
+      - key: GHXST_N_CTX
+        value: "2048"
+      - key: GHXST_N_THREADS
+        value: "2"
