@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: ghxst-birth
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    disk:
+      name: ghxst-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: GHXST_ENV
+        value: production
+      - key: GHXST_ACCESS_USERNAME
+        value: ghxst
+      - key: GHXST_ACCESS_PASSWORD
+        generateValue: true
+      - key: GHXST_CHAT_DB
+        value: /var/data/ghxst.sqlite3
+      - key: GHXST_LLM_PROVIDER
+        value: openai_compatible
+      - key: GHXST_LLM_BASE_URL
+        value: https://api.openai.com/v1
+      - key: GHXST_LLM_MODEL
+        value: gpt-4.1-mini
+      - key: GHXST_LLM_API_KEY
+        sync: false
+      - key: GHXST_BACKGROUND_LEARNING_ENABLED
+        value: "false"
