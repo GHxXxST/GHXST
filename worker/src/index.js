@@ -54,7 +54,7 @@ export default {
  async fetch(request,env){
   const origin=corsOrigin(request),url=new URL(request.url);
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers:{"access-control-allow-origin":origin,"access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"Content-Type, Authorization","access-control-max-age":"86400","vary":"Origin"}});
-  if(origin==="null")return response({error:"Origin not allowed"},403,origin);
+  if(origin==="null" && url.pathname!=="/health" && url.pathname!=="/api/status")return response({error:"Origin not allowed"},403,origin);
   if(url.pathname==="/health"||url.pathname==="/api/status"){
     try{const knowledge_count=await ensureKnowledgeStore(env);return response({app:"GHXST",status:"ok",model:MODEL,model_ready:true,provider:"Cloudflare Workers AI",database_ready:true,knowledge_count,free_tier:"Usage-limited; daily free allocation applies"},200,origin)}
     catch(e){return response({app:"GHXST",status:"degraded",model:MODEL,model_ready:true,database_ready:false,error:String(e.message||e).slice(0,180)},503,origin)}
