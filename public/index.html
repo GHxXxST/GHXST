@@ -168,21 +168,21 @@ async function send(){
  $('insight').textContent='Your message is in the chat. Waiting for GHXST…';
  try{
   const textFiles=[];
-  for(const f of files){const t=await extractTextFile(f);if(t)textFiles.push('\\n\\n[File: '+f.name+']\\n'+t)}
+  for(const f of files){const t=await extractTextFile(f);if(t)textFiles.push('\n\n[File: '+f.name+']\n'+t)}
   let enriched=msg;
-  if(textFiles.length)enriched+=(enriched?'\\n':'')+textFiles.join('');
-  const other=files.filter(f=>!f.type.startsWith('image/')&&!(/\\.(txt|md|csv|json)$/i.test(f.name)));
-  if(other.length)enriched+='\\n\\n[Attached files: '+other.map(f=>f.name+' ('+(f.type||'unknown type')+'); binary document/video/audio reading is not supported yet.').join(', ')+']';
+  if(textFiles.length)enriched+=(enriched?'\n':'')+textFiles.join('');
+  const other=files.filter(f=>!f.type.startsWith('image/')&&!(/\.(txt|md|csv|json)$/i.test(f.name)));
+  if(other.length)enriched+='\n\n[Attached files: '+other.map(f=>f.name+' ('+(f.type||'unknown type')+'); binary document/video/audio reading is not supported yet.').join(', ')+']';
   const imageData=[];
   for(const f of images)imageData.push(await readImageData(f));
   const memories=getMemories();
-  if(memories.length)enriched+='\\n\\n[USER-APPROVED MEMORY CONTEXT]\\n'+memories.map(x=>'• '+x).join('\\n');
+  if(memories.length)enriched+='\n\n[USER-APPROVED MEMORY CONTEXT]\n'+memories.map(x=>'• '+x).join('\n');
   const prior=history.slice(-13,-1);
   activity('Request sent','GHXST is generating a response.');
   const d=await api('/api/chat',{message:enriched||'Analyze the attached image(s) and respond.',history:prior,images:imageData});
   if(!d||typeof d.reply!=='string'||!d.reply.trim())throw Error('GHXST returned an empty response. Check the Worker status and try again.');
   history.push({role:'assistant',content:d.reply});
-  const mood=/\\b(great|awesome|excellent|love|congrat|success|happy|wonderful)\\b/i.test(d.reply)?'happy':(/[?]\\s*$/.test(d.reply)?'curious':'responding');
+  const mood=/\b(great|awesome|excellent|love|congrat|success|happy|wonderful)\b/i.test(d.reply)?'happy':(/[?]\s*$/.test(d.reply)?'curious':'responding');
   setMood(mood,mood==='happy'?'HAPPY · GOOD ENERGY':mood==='curious'?'CURIOUS · EXPLORING':'RESPONDING · SHARING THOUGHTS');
   addMessage('assistant',d.reply);
   $('insight').textContent='Response delivered. Model: '+(d.model||'Workers AI')+'. Context notes retrieved: '+(d.knowledge_notes??'unknown')+'.';
