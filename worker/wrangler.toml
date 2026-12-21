@@ -1,0 +1,7 @@
+name = "ghxst-core"
+main = "src/index.js"
+compatibility_date = "2026-12-20"
+account_id = "28aa12b45197ccd0a5a60d460c74da81"
+
+[ai]
+binding = "AI"
