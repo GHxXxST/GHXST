@@ -1,6 +1,7 @@
 const MODEL = "@cf/meta/llama-3.2-3b-instruct";
 const GH_REPO = "GHxXxST/GHXST";
 const GH_ALLOWED_ROOTS = ["public", "worker/src", "tests"];
+function workspaceAuthorized(request, env) { return Boolean(env.GHXST_WORKSPACE_KEY) && request.headers.get("Authorization") === "Bearer " + env.GHXST_WORKSPACE_KEY; }
 function safeRepoPath(path) {
   const p = String(path || "").replace(/^\/+/, "");
   if (!p || p.length > 240 || p.split("/").some(x => !x || x === "." || x === "..") ||
@@ -63,6 +64,7 @@ export default {
   }
 
   if(url.pathname==="/api/workspace/tree"&&request.method==="GET"){
+    if(!workspaceAuthorized(request,env)) return response({detail:"Workspace authorization required."},401,origin);
     try {
       const requested=url.searchParams.get("path")||"";
       const path=requested ? safeRepoPath(requested) : "";
@@ -73,6 +75,7 @@ export default {
     } catch(e) { return response({detail:"Workspace unavailable: "+String(e.message||e).slice(0,200)},503,origin); }
   }
   if(url.pathname==="/api/workspace/file"&&request.method==="GET"){
+    if(!workspaceAuthorized(request,env)) return response({detail:"Workspace authorization required."},401,origin);
     const path=safeRepoPath(url.searchParams.get("path"));
     if(!path)return response({detail:"Invalid or restricted file path."},400,origin);
     try {
@@ -84,6 +87,7 @@ export default {
     } catch(e) { return response({detail:"File read failed: "+String(e.message||e).slice(0,200)},503,origin); }
   }
   if(url.pathname==="/api/workspace/write"&&request.method==="POST"){
+    if(!workspaceAuthorized(request,env)) return response({detail:"Workspace authorization required."},401,origin);
     let body;try{body=await request.json()}catch{return response({detail:"Invalid JSON"},400,origin)}
     const path=safeRepoPath(body.path),content=String(body.content??"");
     if(!path)return response({detail:"Invalid or restricted file path."},400,origin);
