@@ -1,54 +1,76 @@
 # GHXST
 
-GHXST is a self-hosted FastAPI application that runs a local language model using **llama-cpp-python** with a **GGUF model file**. It does **not** use OpenAI, Anthropic, or any third-party inference API.
+GHXST is a self-hosted FastAPI assistant runtime. It runs a local GGUF language model through `llama-cpp-python`; it does not require OpenAI, Anthropic, or another hosted inference API.
 
-## How It Works
+## Current runtime
 
-- **Inference:** GHXST uses `llama-cpp-python` to run a local GGUF model file. No external API calls are made.
-- **Model path:** `/var/data/models/ghxst.gguf`
-- **A GGUF model file must be placed on the persistent disk** at the path above before chat or learning features will work.
-- **No model is bundled** with the repository and **no model is downloaded automatically**. You must supply the model file yourself.
-- **SQLite memory** persists at `/var/data/ghxst.sqlite3`.
-- **Teacher/Skeptic learning** calls the same local model twice and saves reviewed lessons as memory, not model-weight training.
-- **No background autonomous jobs** are enabled yet.
+- Local GGUF inference; the model file is supplied by the operator.
+- Persistent SQLite storage for chat messages, saved notes, and learning-cycle records.
+- Conversation IDs keep separate chat histories and recent turns are included in the prompt.
+- A small saved-note context is added to chat prompts.
+- OpenAI-compatible non-streaming endpoint: `POST /v1/chat/completions`.
+- Basic HTTP authentication is enabled when both access credentials are configured.
+- Health endpoint: `GET /health` (intentionally public for hosting-platform health checks).
+
+## Model setup
+
+Set `GHXST_MODEL_PATH` to an existing GGUF file. The default is:
+
+```text
+/var/data/models/ghxst.gguf
+```
+
+No model is bundled or downloaded automatically. Chat and learning endpoints return HTTP 503 until a valid model file is installed.
+
+Runtime settings:
+
+| Variable | Default | Purpose |
+|---|---:|---|
+| `GHXST_MODEL_PATH` | `/var/data/models/ghxst.gguf` | GGUF model path |
+| `GHXST_CHAT_DB` | `ghxst.db` | SQLite database path |
+| `GHXST_DB_PATH` | fallback | Legacy database-path setting |
+| `GHXST_N_CTX` | `4096` | llama.cpp context window |
+| `GHXST_N_THREADS` | CPU count | CPU inference threads |
+| `GHXST_MAX_TOKENS` | `512` | Maximum generated tokens, capped at 2048 |
+| `GHXST_ACCESS_USERNAME` | empty | Basic-auth username |
+| `GHXST_ACCESS_PASSWORD` | empty | Basic-auth password |
+
+Choose context size and thread count based on the available RAM and CPU. Larger context windows consume more memory.
 
 ## API
 
-GHXST exposes its own REST API, hosted by GHXST itself, including an OpenAI-compatible endpoint:
+- `GET /health` — hosting health check.
+- `GET /api/status` — runtime, model, and storage counts.
+- `POST /api/chat` — chat with optional `conversation_id`; returns the ID for follow-up turns.
+- `GET /api/conversations/{conversation_id}` — retrieve one conversation.
+- `GET /api/memory` and `POST /api/memory` — list and save reference notes.
+- `POST /api/learn` — teacher/critic/revision workflow that saves a reviewed note.
+- `POST /v1/chat/completions` — OpenAI-compatible non-streaming chat endpoint.
 
-- `POST /v1/chat/completions` — OpenAI-compatible chat completions endpoint
+Example chat request:
 
-## Project Status
+```json
+{
+  "message": "Remember this conversation context",
+  "conversation_id": null
+}
+```
 
-- **Source committed:** Yes
-- **Deployment not live:** Yes — deployment is not yet live
-- **No model file installed:** Yes — no GGUF model has been placed on disk yet
+The first response includes a generated `conversation_id`; send it with later messages to continue that conversation.
 
-## Dockerfile
+## Learning is not model training
 
-The Dockerfile builds **llama.cpp with CPU support** for running the local model.
+The learning cycle generates a draft lesson, critiques it, and stores a revised note in SQLite. It does **not** fine-tune or change the GGUF model weights. Real fine-tuning requires a separate dataset, training pipeline, and suitable compute.
 
-## Local Development
+## Deployment
+
+The included Render Blueprint uses a paid Starter web service and persistent disk. Review the plan and any charges in Render before creating or deploying the service. The repository does not include a GGUF model, and the service will not provide model inference until one is installed at the configured path.
+
+## Development and tests
 
 ```bash
 python -m venv .venv
 pip install -r requirements.txt
-```
-
-Set environment variables:
-
-- `GHXST_MODEL_PATH` — path to your local GGUF model file
-- `GHXST_ACCESS_USERNAME` — access control username
-- `GHXST_ACCESS_PASSWORD` — access control password
-
-Then run:
-
-```bash
 uvicorn main:app --host 0.0.0.0 --port 8000
+python -m unittest discover -s tests -v
 ```
-
-## Render Deployment
-
-The Render Blueprint uses a **paid Starter plan** with a **1GB persistent disk**. The deployment must be **reviewed and approved before any charges are incurred**.
-
-For **private repository access**, you must connect your GitHub account in **Render → Git Deployment Credentials**.
