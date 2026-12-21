@@ -59,6 +59,23 @@
 }
 
 
+
+/* Bottom-anchored chat composer */
+#chatView.view.active{display:flex;flex-direction:column;flex:1;min-height:0;height:calc(100vh - 70px);overflow:hidden}
+#chatView .workspace{display:flex;flex:1;min-height:0;height:100%;overflow:hidden}
+#chatView .chatcol{flex:1;height:100%;min-height:0;overflow:hidden}
+#chatView .welcome{flex:0 0 auto;padding:12px 4px 10px}
+#chatView .ghxst-being{width:48px;height:48px}
+#chatView .chatlog{flex:1 1 auto;min-height:0;overflow-y:auto}
+#chatView .composerWrap{flex:0 0 auto;margin-top:auto;padding:10px 0 max(12px,env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,#080e18 18%)}
+@media(max-width:560px){
+  #chatView.view.active{height:calc(100dvh - 70px)}
+  #chatView .welcome{padding:8px 4px 8px}
+  #chatView .ghxst-being{width:42px;height:42px}
+  #chatView .composerWrap{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  #chatView .hint{display:none}
+}
+
 </style></head>
 <body><div class="app">
 <aside class="side"><div class="brand"><div class="ghost">◉</div><div><b>GHXST</b><small>NEURAL WORKSPACE</small></div></div><div class="navlabel">WORKSPACE</div><nav class="nav"><button class="active" data-view="chat"><span>◈</span><i class="navtext">Neural Chat</i></button><button data-view="lab"><span>⌁</span><i class="navtext">Growth Lab</i></button><button data-view="files"><span>▧</span><i class="navtext">Knowledge</i></button><button data-view="studio"><span>✧</span><i class="navtext">Creative Studio</i></button></nav><div class="sidebottom"><div class="statusbox"><div class="statusline"><i id="sideLed" class="led"></i><b id="sideState">Connecting</b></div><div class="tiny" id="sideModel">Cloudflare Workers AI</div><button class="sideAction" id="settingsBtn">⚙ Settings / connection</button></div></div></aside>
