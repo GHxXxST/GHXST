@@ -21,10 +21,20 @@ jobs:
           set -euo pipefail
           BASE="https://ghxst-core.brayden-w-thurman.workers.dev"
           curl --fail --silent --show-error "$BASE/health" -H "Origin: https://ghxst-workspace.onrender.com" | tee /tmp/ghxst-health.json
-          node -e "const d=require('/tmp/ghxst-health.json'); if(d.status!=='ok'||!d.model_ready) process.exit(1)"
+          node -e "const d=require('/tmp/ghxst-health.json'); if(d.status!=='ok'||!d.model_ready||!d.database_ready||d.knowledge_count<6) process.exit(1)"
           curl --fail --silent --show-error "$BASE/api/chat" \
             -H "Content-Type: application/json" \
             -H "Origin: https://ghxst-workspace.onrender.com" \
             --data '{"message":"Reply with the single word READY.","history":[]}' \
             | tee /tmp/ghxst-chat.json
           node -e "const d=require('/tmp/ghxst-chat.json'); if(typeof d.reply!=='string'||!d.reply.trim()) process.exit(1); console.log('GHXST inference verified:', d.model)"
+          curl --fail --silent --show-error "$BASE/api/learn" \
+            -H "Content-Type: application/json" \
+            -H "Origin: https://ghxst-workspace.onrender.com" \
+            --data '{"topic":"Python programming fundamentals"}' \
+            | tee /tmp/ghxst-learn.json
+          node -e "const d=require('/tmp/ghxst-learn.json'); if(!d.saved||!d.lesson||d.knowledge_count<7) process.exit(1); console.log('Persistent learning verified:', d.knowledge_count)"
+          curl --fail --silent --show-error "$BASE/api/knowledge" \
+            -H "Origin: https://ghxst-workspace.onrender.com" \
+            | tee /tmp/ghxst-knowledge.json
+          node -e "const d=require('/tmp/ghxst-knowledge.json'); if(!d.items||!d.items.some(x=>x.topic==='Python programming fundamentals')) process.exit(1); console.log('Knowledge retrieval verified:', d.items.length)"
