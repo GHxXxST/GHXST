@@ -59,64 +59,6 @@
 }
 
 
-/* GHXST clean conversational interface */
-:root{--bg:#212121;--panel:#171717;--panel2:#2b2b2b;--line:#343434;--muted:#a1a1aa;--text:#ececec;--cyan:#d4d4d8;--violet:#a1a1aa}
-body{background:var(--bg);color:var(--text);font:15px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,sans-serif}
-.app{grid-template-columns:250px minmax(0,1fr);max-width:none}
-.side{display:flex;flex-direction:column;background:#171717;border-right:1px solid #303030;padding:18px 12px;min-height:100vh}
-.brand{padding:5px 8px 28px}.ghost{width:30px;height:30px;border-radius:10px;background:#303030;color:#fff;box-shadow:none;animation:none;font-size:16px}.brand b{font-size:15px;letter-spacing:2px}.brand small{font-size:9px}
-.navlabel{padding:8px 10px;color:#777;font-size:9px}.nav button,.sideAction{color:#c4c4c4;border-radius:9px;padding:10px 11px}.nav button.active,.nav button:hover,.sideAction:hover{background:#292929;border-color:#3a3a3a;color:#fff}.nav button span{color:#c4c4c4}
-.statusbox{background:#202020;border-color:#363636}
-.main{height:100dvh;max-height:100dvh;background:#212121}
-.topbar{height:58px;padding:0 22px;background:#212121;border-bottom:1px solid #303030;backdrop-filter:none}
-.pagetitle{font-size:14px;font-weight:600}.pagetitle small{display:none}
-.pill{border-color:#3b3b3b;color:#b7b7b7}.iconbtn{background:transparent;border-color:#414141;color:#ddd;border-radius:9px}.iconbtn:hover{background:#303030}
-.workspace{grid-template-columns:minmax(0,1fr)}.inspector{display:none}
-.chatcol{padding:0 24px;max-width:100%;width:100%;margin:0 auto}
-.welcome{min-height:0;justify-content:flex-start;flex-direction:row;text-align:left;padding:13px 0 10px;gap:10px;border-bottom:1px solid #303030}
-.ghxst-being{width:28px;height:28px;flex:0 0 28px;filter:none}
-.being-core{background:#e5e5e5;box-shadow:none;animation:none}
-.being-core:before,.being-core:after,.being-mouth,.being-ring,.being-halo{display:none}
-.welcome h1{font-size:12px;letter-spacing:1.5px}.welcome p{font-size:10px;color:#999}
-.moodline{font-size:9px;color:#999}.mooddot{background:#8fba9c;box-shadow:none}
-.chatlog{max-width:820px;padding:28px 8px 34px;gap:28px}
-.empty{margin:auto;max-width:560px;color:#a1a1aa}.empty .big{font-size:0;text-shadow:none}.empty .big:after{content:"GHXST";font-size:25px;font-weight:650;letter-spacing:3px;color:#eee}
-.empty h2{font-size:23px;color:#eee;font-weight:550;margin:12px 0 4px}
-.suggestions{gap:9px}.suggestions button{background:#252525;border:1px solid #414141;color:#ddd;border-radius:14px;padding:10px 13px}.suggestions button:hover{background:#303030}
-.msg{max-width:100%;width:100%;gap:12px;animation:rise .18s ease-out}
-.msg.user{align-self:stretch;flex-direction:row}
-.avatar{width:28px;height:28px;flex-basis:28px;border-radius:50%;background:#343434;border:0;color:#eee;font-size:11px}
-.user .avatar{background:#4a4a4a;border:0;color:#fff}
-.msgbody{max-width:calc(100% - 42px);flex:1}
-.bubble{padding:0;background:transparent;border:0;border-radius:0;color:#e7e7e7;line-height:1.75;white-space:pre-wrap}
-.user .bubble{display:inline-block;background:#303030;border:0;border-radius:18px;padding:10px 15px;color:#f0f0f0;max-width:fit-content}
-.msgtools{padding-top:9px}.toolbtn{background:transparent;border-color:#444;color:#aaa}.toolbtn:hover{color:#fff;border-color:#888}
-.composerWrap{max-width:820px;padding:12px 0 max(20px,env(safe-area-inset-bottom));border-top:0}
-.compose{background:#303030;border:1px solid #4a4a4a;border-radius:24px;padding:12px 14px;box-shadow:none}
-.compose:focus-within{border-color:#666}
-.compose textarea{min-height:32px;max-height:180px;padding:5px 3px;color:#f1f1f1;font-size:15px}
-.compose textarea::placeholder{color:#999}
-.roundbtn{background:transparent;border:0;color:#c7c7c7;border-radius:50%;width:34px;height:34px}
-.roundbtn:hover{background:#444;color:#fff;border:0}
-.send{background:#eee;color:#171717;border-radius:50px;padding:9px 16px;box-shadow:none}
-.send:disabled{opacity:.5}.hint{text-align:center;color:#858585;font-size:10px}
-.view{background:#212121}
-.card{background:#252525;border-color:#414141}
-.action,.field{background:#292929;border-color:#454545;color:#eee}
-.action.primary{background:#eee;color:#171717}
-.features-menu{background:#252525;border-color:#444;box-shadow:0 12px 35px #0009}
-.features-menu button{color:#ddd}.features-menu button:hover{background:#353535;color:#fff}
-.notice{background:#332b1c}
-@media(max-width:760px){
- .app{display:block}.side{display:none}.main{height:100dvh;max-height:100dvh}
- .topbar{height:54px;padding:0 12px}.chatcol{padding:0 13px}
- .welcome{padding:8px 0;min-height:44px}.ghxst-being{width:25px;height:25px;flex-basis:25px}
- .moodline{font-size:8px}.chatlog{padding:20px 2px 26px;gap:24px}
- .msg{max-width:100%}.msgbody{max-width:calc(100% - 40px)}
- .composerWrap{padding-bottom:max(12px,env(safe-area-inset-bottom))}
- .hint{font-size:9px}.features-menu{right:8px}
- .topright{gap:5px}.topright .pill{display:none}
-}
 </style></head>
 <body><div class="app">
 <aside class="side"><div class="brand"><div class="ghost">◉</div><div><b>GHXST</b><small>NEURAL WORKSPACE</small></div></div><div class="navlabel">WORKSPACE</div><nav class="nav"><button class="active" data-view="chat"><span>◈</span><i class="navtext">Neural Chat</i></button><button data-view="lab"><span>⌁</span><i class="navtext">Growth Lab</i></button><button data-view="files"><span>▧</span><i class="navtext">Knowledge</i></button><button data-view="studio"><span>✧</span><i class="navtext">Creative Studio</i></button></nav><div class="sidebottom"><div class="statusbox"><div class="statusline"><i id="sideLed" class="led"></i><b id="sideState">Connecting</b></div><div class="tiny" id="sideModel">Cloudflare Workers AI</div><button class="sideAction" id="settingsBtn">⚙ Settings / connection</button></div></div></aside>
@@ -170,7 +112,7 @@ function activity(a,b){$('activity').textContent=a;$('activity2').textContent=b}
 function setStatus(ok,label){$('sideLed').className='led '+(ok?'ok':'');$('sideState').textContent=label;$('topStatus').textContent=ok?'ONLINE':'OFFLINE'}
 async function status(){try{const d=await api('/api/status');setStatus(true,'Connected');$('sideModel').textContent=d.model||'Cloudflare Workers AI';$('modelMini').textContent=(d.model||'Workers AI').replace('@cf/','');$('knowledgeMini').textContent=d.knowledge_count??'—'}catch(e){setStatus(false,'Connection error');$('sideModel').textContent=e.message;activity('Worker connection failed','Check Settings / connection')}}
 function persist(){try{localStorage.setItem('ghxst-history',JSON.stringify(history.slice(-60)))}catch{}$('messageMini').textContent=history.length}
-function showEmpty(){if(history.length)return;const d=document.createElement('div');d.className='empty';d.id='emptyState';d.innerHTML='<div class="big">◉</div><h2>Make something intelligent.</h2><div>Ask a question, build a system, explore an idea, or solve a problem.</div><div class="suggestions"><button>Design an AI agent architecture</button><button>Teach me something difficult</button><button>Analyze a business idea</button></div>';$('log').append(d);d.querySelectorAll('button').forEach(b=>b.onclick=()=>{$('message').value=b.textContent;$('message').focus()})}
+function showEmpty(){if(history.length)return;const d=document.createElement('div');d.className='empty';d.id='emptyState';d.innerHTML='<h2>What would you like to work on?</h2>';$('log').append(d)}
 function addMessage(role,content){$('emptyState')?.remove();const wrap=document.createElement('article');wrap.className='msg '+(role==='user'?'user':'assistant');const av=document.createElement('div');av.className='avatar';av.textContent=role==='user'?'Y':'◉';const body=document.createElement('div');body.className='msgbody';const bubble=document.createElement('div');bubble.className='bubble';bubble.textContent=content;body.append(bubble);if(role!=='user'){const tools=document.createElement('div');tools.className='msgtools';const copy=document.createElement('button');copy.className='toolbtn';copy.textContent='▣ Copy';copy.onclick=()=>copyText(content,copy);const send=document.createElement('button');send.className='toolbtn';send.textContent='↗ Send to ChatGPT';send.onclick=()=>{copyText(content,send);window.open('https://chatgpt.com/','_blank','noopener')};tools.append(copy,send);body.append(tools);lastReply=content}$('log').append(wrap);$('log').scrollTop=$('log').scrollHeight}
 function render(){ $('log').replaceChildren();history.slice(-60).forEach(m=>addMessage(m.role==='user'?'user':'assistant',m.content));showEmpty();persist()}
 async function copyText(text,btn){try{await navigator.clipboard.writeText(text);const old=btn.textContent;btn.textContent='✓ Copied';setTimeout(()=>btn.textContent=old,1300)}catch{const t=document.createElement('textarea');t.value=text;document.body.append(t);t.select();document.execCommand('copy');t.remove();btn.textContent='✓ Copied'}}
