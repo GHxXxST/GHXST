@@ -1,4 +1,30 @@
 const MODEL = "@cf/meta/llama-3.2-3b-instruct";
+const GH_REPO = "GHxXxST/GHXST";
+const GH_ALLOWED_ROOTS = ["public", "worker/src", "tests"];
+function safeRepoPath(path) {
+  const p = String(path || "").replace(/^\\/+/, "");
+  if (!p || p.length > 240 || p.split("/").some(x => !x || x === "." || x === "..") ||
+      !(GH_ALLOWED_ROOTS.some(root => p === root || p.startsWith(root + "/")))) return null;
+  if (/(^|\\/)(\\.env|secrets?)(\\.|$)/i.test(p) || p.includes("wrangler.toml")) return null;
+  return p;
+}
+async function githubRequest(env, path, options = {}) {
+  if (!env.GHXST_GITHUB_TOKEN) throw new Error("GitHub workspace is not connected. Add the GHXST_GITHUB_TOKEN Worker secret first.");
+  const r = await fetch("https://api.github.com/repos/" + GH_REPO + "/contents/" + path.split("/").map(encodeURIComponent).join("/"), {
+    ...options,
+    headers: {
+      "Accept": "application/vnd.github+json",
+      "Authorization": "Bearer " + env.GHXST_GITHUB_TOKEN,
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "GHXST-Workspace",
+      ...(options.headers || {})
+    }
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.message || ("GitHub API error " + r.status));
+  return data;
+}
+
 const ALLOWED_ORIGIN = "https://ghxst-workspace.onrender.com";
 const SEED_NOTES = [
   ["GHXST operating principles","Be useful, direct, accurate, and transparent. Separate verified facts from assumptions. Never claim an external action succeeded unless a tool or service confirms it. Ask one focused question when a missing detail blocks safe progress."],
@@ -34,6 +60,44 @@ export default {
   if(url.pathname==="/api/knowledge"&&request.method==="GET"){
     try{const knowledge_count=await ensureKnowledgeStore(env);const result=await env.DB.prepare("SELECT topic,lesson,source,updated_at FROM ghxst_knowledge ORDER BY updated_at DESC LIMIT 100").all();return response({knowledge_count,items:result.results||[]},200,origin)}
     catch(e){return response({detail:"Knowledge store unavailable: "+String(e.message||e).slice(0,180)},503,origin)}
+  }
+
+  if(url.pathname==="/api/workspace/tree"&&request.method==="GET"){
+    try {
+      const requested=url.searchParams.get("path")||"";
+      const path=requested ? safeRepoPath(requested) : "";
+      if(requested && !path) return response({detail:"Path is outside the permitted workspace."},400,origin);
+      const data=await githubRequest(env,path);
+      const items=(Array.isArray(data)?data:[data]).map(x=>({name:x.name,path:x.path,type:x.type,size:x.size,sha:x.sha}));
+      return response({repository:GH_REPO,path:requested,items},200,origin);
+    } catch(e) { return response({detail:"Workspace unavailable: "+String(e.message||e).slice(0,200)},503,origin); }
+  }
+  if(url.pathname==="/api/workspace/file"&&request.method==="GET"){
+    const path=safeRepoPath(url.searchParams.get("path"));
+    if(!path)return response({detail:"Invalid or restricted file path."},400,origin);
+    try {
+      const data=await githubRequest(env,path);
+      if(data.type!=="file" || !data.content)return response({detail:"Path is not a readable text file."},400,origin);
+      const content=decodeURIComponent(escape(atob(data.content.replace(/\\s/g,""))));
+      if(content.length>500000)return response({detail:"File exceeds the 500 KB workspace limit."},413,origin);
+      return response({path:data.path,sha:data.sha,content},200,origin);
+    } catch(e) { return response({detail:"File read failed: "+String(e.message||e).slice(0,200)},503,origin); }
+  }
+  if(url.pathname==="/api/workspace/write"&&request.method==="POST"){
+    let body;try{body=await request.json()}catch{return response({detail:"Invalid JSON"},400,origin)}
+    const path=safeRepoPath(body.path),content=String(body.content??"");
+    if(!path)return response({detail:"Invalid or restricted file path."},400,origin);
+    if(content.length>500000)return response({detail:"File exceeds the 500 KB workspace limit."},413,origin);
+    try {
+      let sha=body.sha;
+      if(!sha){
+        try { const existing=await githubRequest(env,path); if(existing.sha)return response({detail:"File already exists. Reload it before overwriting.",sha:existing.sha},409,origin); }
+        catch(e){ if(!String(e.message).includes("Not Found")) throw e; }
+      }
+      const encoded=btoa(unescape(encodeURIComponent(content)));
+      const result=await githubRequest(env,path,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:"GHXST workspace update: "+path,content:encoded,...(sha?{sha}:{})})});
+      return response({saved:true,path,commit:result.commit?.sha,sha:result.content?.sha,url:result.content?.html_url},200,origin);
+    } catch(e) { return response({detail:"File write failed: "+String(e.message||e).slice(0,200)},503,origin); }
   }
   if(url.pathname==="/api/chat"&&request.method==="POST"){
     let body;try{body=await request.json()}catch{return response({detail:"Invalid JSON"},400,origin)}
