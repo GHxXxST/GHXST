@@ -10,7 +10,7 @@ function safeRepoPath(path) {
 }
 async function githubRequest(env, path, options = {}) {
   if (!env.GHXST_GITHUB_TOKEN) throw new Error("GitHub workspace is not connected. Add the GHXST_GITHUB_TOKEN Worker secret first.");
-  const r = await fetch("https://api.github.com/repos/" + GH_REPO + "/contents/" + path.split("/").map(encodeURIComponent).join("/"), {
+  const r = await fetch("https://api.github.com/repos/" + GH_REPO + (path ? "/contents/" + path.split("/").map(encodeURIComponent).join("/") : "/contents"), {
     ...options,
     headers: {
       "Accept": "application/vnd.github+json",
