@@ -119,9 +119,14 @@ export default {
       const prior=history.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").map(m=>({role:m.role,content:m.content.slice(0,6000)}));
       let reply,usedModel=MODEL;
       if(images.length){
-        if(images.length!==1)return response({detail:"Attach one image per message for image analysis."},400,origin);
-        const result=await env.AI.run(VISION_MODEL,{task:"query",image:images[0],question:message,reasoning:true,max_tokens:800,temperature:0.2});
-        reply=result.answer||result.caption||result.response||"";
+        const visualAnswers=[];
+        for(let i=0;i<images.length;i++){
+          const question=images.length===1?message:message+" (Image "+(i+1)+" of "+images.length+")";
+          const result=await env.AI.run(VISION_MODEL,{task:"query",image:images[i],question,reasoning:true,max_tokens:600,temperature:0.2});
+          const answer=result.answer||result.caption||result.response||"";
+          visualAnswers.push(images.length===1?answer:"Image "+(i+1)+": "+answer);
+        }
+        reply=visualAnswers.join("\n\n");
         usedModel=VISION_MODEL;
       }else{
         const messages=[system,...prior,{role:"user",content:message}];
