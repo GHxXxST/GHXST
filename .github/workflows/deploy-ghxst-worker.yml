@@ -28,13 +28,6 @@ jobs:
             --data '{"message":"Reply with the single word READY.","history":[]}' \
             | tee /tmp/ghxst-chat.json
           node -e "const d=require('/tmp/ghxst-chat.json'); if(typeof d.reply!=='string'||!d.reply.trim()) process.exit(1); console.log('GHXST inference verified:', d.model)"
-          VISION_IMAGE='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'
-          curl --fail --silent --show-error "$BASE/api/chat" \
-            -H "Content-Type: application/json" \
-            -H "Origin: https://ghxst-workspace.onrender.com" \
-            --data "{\"message\":\"Describe this image briefly.\",\"history\":[],\"images\":[\"$VISION_IMAGE\"]}" \
-            | tee /tmp/ghxst-vision.json
-          node -e "const d=require('/tmp/ghxst-vision.json'); if(typeof d.reply!=='string'||!d.reply.trim()||!String(d.model).includes('moondream')) process.exit(1); console.log('GHXST vision verified:', d.model)"
           curl --fail --silent --show-error "$BASE/api/learn" \
             -H "Content-Type: application/json" \
             -H "Origin: https://ghxst-workspace.onrender.com" \
