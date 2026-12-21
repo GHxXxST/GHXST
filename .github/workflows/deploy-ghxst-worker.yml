@@ -20,8 +20,8 @@ jobs:
         run: |
           set -euo pipefail
           BASE="https://ghxst-core.brayden-w-thurman.workers.dev"
-          curl --fail --silent --show-error "$BASE/health" -H "Origin: https://ghxst-workspace.onrender.com" | tee /tmp/ghxst-health.json
-          node -e "const d=require('/tmp/ghxst-health.json'); if(d.status!=='ok'||!d.model_ready||!d.database_ready||d.knowledge_count<11) process.exit(1)"
+          curl --silent --show-error "$BASE/health" -H "Origin: https://ghxst-workspace.onrender.com" | tee /tmp/ghxst-health.json
+          node -e "const d=require('/tmp/ghxst-health.json'); console.log('Health diagnostics:', JSON.stringify(d)); if(d.status!=='ok'||!d.model_ready||!d.database_ready||d.knowledge_count<11) process.exit(1)"
           curl --fail --silent --show-error "$BASE/api/chat" \
             -H "Content-Type: application/json" \
             -H "Origin: https://ghxst-workspace.onrender.com" \
