@@ -74,3 +74,25 @@ pip install -r requirements.txt
 uvicorn main:app --host 0.0.0.0 --port 8000
 python -m unittest discover -s tests -v
 ```
+
+
+## Free browser + AI deployment
+
+The browser workspace is published at https://ghxst-workspace.onrender.com. It is a static site and does not itself run a model.
+
+The optional Cloudflare Workers AI adapter is in `worker/`:
+- Model: `@cf/meta/llama-3.2-3b-instruct`
+- Worker routes: `/health`, `/api/status`, `/api/chat`, and `/api/learn`
+- The browser stores conversation history locally and sends recent turns to the worker.
+- Cloudflare Workers AI currently includes a daily free allocation; usage is limited and requests fail when the free allowance is exhausted. See the current [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+
+### One-time Cloudflare deployment setup
+
+1. Create a Cloudflare API token with permission to edit Workers Scripts for this account. Follow [Cloudflare's Workers AI REST/API setup](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) for token creation and account permissions.
+2. In GitHub, open **Settings → Secrets and variables → Actions** for this repository and add a repository secret named `CLOUDFLARE_API_TOKEN` containing that token.
+3. Push a change under `worker/` or manually run the **Deploy GHXST AI Worker** workflow from the Actions tab.
+4. In Cloudflare, open Workers & Pages → `ghxst-core` and copy its `workers.dev` URL into the GHXST workspace's Cloudflare Worker URL field.
+
+Do not put the API token in source code, the HTML page, or a chat message. The workflow deploys the existing `ghxst-core` Worker; it does not create a paid Render service. Cloudflare free AI usage is capped and not unlimited.
+
+The worker is not live until the Cloudflare deployment workflow succeeds and its health endpoint responds.
