@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0f17"><title>GHXST</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0b0f17;color:#e8edf5;font:15px system-ui,-apple-system,sans-serif}.wrap{max-width:900px;margin:auto;padding:18px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px}.mark{font-size:24px;font-weight:800;letter-spacing:2px}.muted{color:#9aa8bb;font-size:13px}.panel{background:#131b29;border:1px solid #263348;border-radius:14px;padding:14px;margin:14px 0}.tabs{display:flex;gap:8px;margin:14px 0}.tabs button,.btn{border:1px solid #34445d;border-radius:9px;background:#1b2940;color:#edf4ff;padding:10px 14px}.tabs .active,.btn.primary{background:#2563eb;border-color:#2563eb}.field{width:100%;padding:12px;border-radius:9px;border:1px solid #34445d;background:#0d1522;color:white}.row{display:flex;gap:8px;margin-top:9px}.row .field{flex:1;min-width:0}#log{height:48vh;min-height:260px;overflow:auto;display:flex;flex-direction:column;gap:9px}.bubble{padding:10px 12px;border-radius:12px;max-width:88%;white-space:pre-wrap;overflow-wrap:anywhere}.user{align-self:flex-end;background:#1d4ed8}.bot{align-self:flex-start;background:#202c3d}.hidden{display:none}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.stat{background:#0d1522;border-radius:10px;padding:12px}.stat b{display:block;font-size:20px}.status{display:flex;align-items:center;gap:8px}.dot{width:9px;height:9px;border-radius:50%;background:#e0a12b}.dot.ok{background:#22c55e}.dot.bad{background:#ef4444}@media(max-width:560px){.wrap{padding:10px}.stats{grid-template-columns:repeat(2,1fr)}.row{flex-wrap:wrap}.row .field{flex-basis:100%}}
+</style></head>
+<body><main class="wrap">
+<header class="top"><div><div class="mark">GHXST</div><div class="muted">Personal AI workspace</div></div><div class="status"><span id="dot" class="dot"></span><span id="state" class="muted">Backend not connected</span></div></header>
+<section class="panel"><label class="muted" for="api">Backend URL (leave blank when frontend and backend share a domain)</label><div class="row"><input id="api" class="field" placeholder="https://your-ghxst-backend.example.com"><button class="btn" id="save">Connect</button></div><div class="muted" style="margin-top:8px">The browser interface is hosted separately. Chat requires a running GHXST backend with a compatible local GGUF model installed.</div></section>
+<nav class="tabs"><button id="chatTab" class="active">Chat</button><button id="labTab">Growth Lab</button></nav>
+<section id="chatView"><div id="log" class="panel" aria-live="polite"></div><div class="row"><input id="message" class="field" placeholder="Message GHXST…" autocomplete="off"><button id="send" class="btn primary">Send</button></div></section>
+<section id="labView" class="hidden"><div class="stats"><div class="stat">Model<b id="model">—</b></div><div class="stat">Messages<b id="messages">—</b></div><div class="stat">Memories<b id="memories">—</b></div><div class="stat">Cycles<b id="cycles">—</b></div></div><div class="row"><input id="topic" class="field" placeholder="Topic for a reviewed learning cycle"><button id="learn" class="btn primary">Run cycle</button></div><pre id="lesson" class="panel" style="white-space:pre-wrap"></pre><h3>Saved notes</h3><ul id="notes"></ul></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let cid=localStorage.getItem('ghxst-cid')||'';
+let base=(localStorage.getItem('ghxst-api')||'').replace(/\/$/,'');$('api').value=base;
+function endpoint(path){return base+path}
+async function api(path,body){const opts=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};const res=await fetch(endpoint(path),opts);if(!res.ok){let d={};try{d=await res.json()}catch{}throw Error(d.detail||'HTTP '+res.status)}return res.json()}
+function bubble(role,text){const d=document.createElement('div');d.className='bubble '+role;d.textContent=text;$('log').append(d);$('log').scrollTop=$('log').scrollHeight}
+async function status(){try{const d=await api('/api/status');$('dot').className='dot '+(d.model_ready?'ok':'bad');$('state').textContent=d.model_ready?'Model ready':'Backend online · model missing';$('model').textContent=d.model_ready?'Ready':'Missing';$('messages').textContent=d.messages;$('memories').textContent=d.memories;$('cycles').textContent=d.experiments}catch(e){$('dot').className='dot bad';$('state').textContent='Not connected · '+e.message}}
+async function restore(){if(!cid)return;try{const d=await api('/api/conversations/'+encodeURIComponent(cid));d.messages.forEach(m=>bubble(m.role==='user'?'user':'bot',m.content))}catch{}}
+async function send(){const input=$('message'),btn=$('send'),msg=input.value.trim();if(!msg||btn.disabled)return;input.value='';btn.disabled=true;bubble('user',msg);try{const d=await api('/api/chat',{message:msg,conversation_id:cid||null});cid=d.conversation_id;localStorage.setItem('ghxst-cid',cid);bubble('bot',d.reply)}catch(e){bubble('bot','Connection error: '+e.message)}finally{btn.disabled=false;input.focus()}}
+async function loadNotes(){try{const a=await api('/api/memory');$('notes').replaceChildren(...a.map(n=>{const li=document.createElement('li');li.textContent=n.topic+': '+n.lesson;return li}))}catch{}}
+$('save').onclick=()=>{base=$('api').value.trim().replace(/\/$/,'');localStorage.setItem('ghxst-api',base);$('log').replaceChildren();cid='';localStorage.removeItem('ghxst-cid');status();};
+$('send').onclick=send;$('message').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+$('chatTab').onclick=()=>{ $('chatView').classList.remove('hidden');$('labView').classList.add('hidden');$('chatTab').classList.add('active');$('labTab').classList.remove('active')};
+$('labTab').onclick=async()=>{$('chatView').classList.add('hidden');$('labView').classList.remove('hidden');$('labTab').classList.add('active');$('chatTab').classList.remove('active');await status();await loadNotes()};
+$('learn').onclick=async()=>{const topic=$('topic').value.trim();if(!topic)return;$('lesson').textContent='Running…';try{const d=await api('/api/learn',{topic});$('lesson').textContent=d.lesson+'\n\n'+d.note;await status();await loadNotes()}catch(e){$('lesson').textContent='Error: '+e.message}};
+status();restore();
+</script></body></html>
