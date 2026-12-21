@@ -150,7 +150,57 @@ async function copyText(text,btn){try{await navigator.clipboard.writeText(text);
 function updateTray(){const tray=$('attachTray');tray.replaceChildren();attachments.forEach((f,i)=>{const c=document.createElement('span');c.className='filechip';c.textContent=f.name+' · '+Math.round(f.size/1024)+' KB ×';c.title='Remove attachment';c.onclick=()=>{attachments.splice(i,1);updateTray()};tray.append(c)})}
 function addFiles(files){for(const f of files){if(attachments.length>=5)break;if(f.type.startsWith('image/')&&f.size>5*1024*1024){activity('Image too large',f.name+' exceeds the 5 MB per-image limit');continue}attachments.push(f)}updateTray();if(attachments.length)activity('Attachments ready','Images are sent to GHXST for visual analysis; text files are included as context.')}
 async function readImageData(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result||''));r.onerror=()=>reject(new Error('Could not read '+file.name));r.readAsDataURL(file)})}
-async function send(){const input=$('message'),btn=$('send'),msg=input.value.trim();if((!msg&&!attachments.length)||btn.disabled)return;btn.disabled=true;const files=[...attachments];try{const textFiles=[];for(const f of files){const t=await extractTextFile(f);if(t)textFiles.push('\n\n[File: '+f.name+']\n'+t)}let enriched=msg;if(textFiles.length)enriched+=(enriched?'\n':'')+textFiles.join('');const images=files.filter(f=>f.type.startsWith('image/'));const other=files.filter(f=>!f.type.startsWith('image/')&&!(/\.(txt|md|csv|json)$/i.test(f.name)));if(other.length)enriched+='\n\n[Attached files: '+other.map(f=>f.name+' ('+(f.type||'unknown type')+'); binary document/video/audio reading is not supported yet.').join(', ')+']';const imageData=[];for(const f of images)imageData.push(await readImageData(f));if(!enriched.trim()&&!images.length)enriched='Please help me with the attached file(s).';input.value='';input.style.height='auto';const userText=msg||(images.length?'Please analyze the attached image(s).':'Attached '+files.map(f=>f.name).join(', '));addMessage('user',userText);history.push({role:'user',content:userText});attachments=[];updateTray();setMood('thinking','THINKING · CONNECTING IDEAS');activity('Request transmitted','GHXST is processing your message'+(images.length?' and image(s)':'')+'.');$('insight').textContent='Processing request.';const prior=history.slice(-13,-1);const memories=getMemories();if(memories.length)enriched+='\n\n[USER-APPROVED MEMORY CONTEXT]\n'+memories.map(x=>'• '+x).join('\n');const d=await api('/api/chat',{message:enriched||'Analyze the attached image(s) and respond.',history:prior,images:imageData});history.push({role:'assistant',content:d.reply});const mood=/\b(great|awesome|excellent|love|congrat|success|happy|wonderful)\b/i.test(d.reply)?'happy':(/[?]\s*$/.test(d.reply)?'curious':'responding');setMood(mood,mood==='happy'?'HAPPY · GOOD ENERGY':mood==='curious'?'CURIOUS · EXPLORING':'RESPONDING · SHARING THOUGHTS');addMessage('assistant',d.reply);$('insight').textContent='Response delivered. Model: '+(d.model||'Workers AI')+'. Context notes retrieved: '+(d.knowledge_notes??'unknown')+'.';activity('Response generated','GHXST completed the request');$('knowledgeMini').textContent=d.knowledge_notes??$('knowledgeMini').textContent;persist()}catch(e){addMessage('assistant','Connection error: '+e.message);activity('Request failed',e.message)}finally{btn.disabled=false;input.focus();setTimeout(()=>setMood('idle','ONLINE · AWARE'),1800)}}
+async function send(){
+ const input=$('message'),btn=$('send'),msg=input.value.trim();
+ if((!msg&&!attachments.length)||btn.disabled)return;
+ btn.disabled=true;
+ const files=[...attachments];
+ const images=files.filter(f=>f.type.startsWith('image/'));
+ const userText=msg||(images.length?'Please analyze the attached image(s).':'Attached '+files.map(f=>f.name).join(', '));
+ // Echo the user's message immediately, before file processing or network activity.
+ addMessage('user',userText);
+ history.push({role:'user',content:userText});
+ persist();
+ input.value='';input.style.height='auto';
+ attachments=[];updateTray();
+ setMood('thinking','THINKING · CONNECTING IDEAS');
+ activity('Message received','Preparing your request for GHXST.');
+ $('insight').textContent='Your message is in the chat. Waiting for GHXST…';
+ try{
+  const textFiles=[];
+  for(const f of files){const t=await extractTextFile(f);if(t)textFiles.push('\\n\\n[File: '+f.name+']\\n'+t)}
+  let enriched=msg;
+  if(textFiles.length)enriched+=(enriched?'\\n':'')+textFiles.join('');
+  const other=files.filter(f=>!f.type.startsWith('image/')&&!(/\\.(txt|md|csv|json)$/i.test(f.name)));
+  if(other.length)enriched+='\\n\\n[Attached files: '+other.map(f=>f.name+' ('+(f.type||'unknown type')+'); binary document/video/audio reading is not supported yet.').join(', ')+']';
+  const imageData=[];
+  for(const f of images)imageData.push(await readImageData(f));
+  const memories=getMemories();
+  if(memories.length)enriched+='\\n\\n[USER-APPROVED MEMORY CONTEXT]\\n'+memories.map(x=>'• '+x).join('\\n');
+  const prior=history.slice(-13,-1);
+  activity('Request sent','GHXST is generating a response.');
+  const d=await api('/api/chat',{message:enriched||'Analyze the attached image(s) and respond.',history:prior,images:imageData});
+  if(!d||typeof d.reply!=='string'||!d.reply.trim())throw Error('GHXST returned an empty response. Check the Worker status and try again.');
+  history.push({role:'assistant',content:d.reply});
+  const mood=/\\b(great|awesome|excellent|love|congrat|success|happy|wonderful)\\b/i.test(d.reply)?'happy':(/[?]\\s*$/.test(d.reply)?'curious':'responding');
+  setMood(mood,mood==='happy'?'HAPPY · GOOD ENERGY':mood==='curious'?'CURIOUS · EXPLORING':'RESPONDING · SHARING THOUGHTS');
+  addMessage('assistant',d.reply);
+  $('insight').textContent='Response delivered. Model: '+(d.model||'Workers AI')+'. Context notes retrieved: '+(d.knowledge_notes??'unknown')+'.';
+  activity('Response generated','GHXST completed the request');
+  $('knowledgeMini').textContent=d.knowledge_notes??$('knowledgeMini').textContent;
+  persist();
+ }catch(e){
+  const error='GHXST could not complete that message: '+(e?.message||String(e));
+  addMessage('assistant',error);
+  history.push({role:'assistant',content:error});
+  $('insight').textContent=error;
+  activity('Request failed',e?.message||String(e));
+  persist();
+ }finally{
+  btn.disabled=false;input.focus();
+  setTimeout(()=>setMood('idle','ONLINE · AWARE'),1800);
+ }
+}
 $('message').addEventListener('focus',()=>setMood('listening','LISTENING · READY FOR YOU'));$('message').addEventListener('blur',()=>{if(!$('send').disabled)setMood('idle','ONLINE · AWARE')});$('send').onclick=send;$('message').addEventListener('input',()=>{$('charCount').textContent=$('message').value.length+' / 10000';$('message').style.height='auto';$('message').style.height=Math.min($('message').scrollHeight,150)+'px'});$('message').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
 $('attachBtn').onclick=()=>$('fileInput').click();$('cameraBtn').onclick=()=>$('cameraInput').click();$('fileInput').onchange=e=>{addFiles(e.target.files);e.target.value=''};$('cameraInput').onchange=e=>{addFiles(e.target.files);e.target.value=''};
 $('micBtn').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){activity('Voice dictation unavailable','Try a browser with Web Speech support or your device keyboard microphone');return}const r=new SR();r.lang=navigator.language||'en-US';r.interimResults=true;r.onresult=e=>{let t='';for(let i=e.resultIndex;i<e.results.length;i++)t+=e.results[i][0].transcript;$('message').value=t;$('message').dispatchEvent(new Event('input'))};r.onerror=e=>activity('Voice input error',e.error);r.onend=()=>activity('Voice input ended','Review your transcription before sending');r.start();activity('Listening','Speak clearly; transcription appears in the composer')};
