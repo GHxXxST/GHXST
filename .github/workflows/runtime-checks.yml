@@ -18,5 +18,18 @@ jobs:
         run: python -m pip install "fastapi>=0.110" "pydantic>=2.0"
       - name: Check Python syntax
         run: python -m py_compile main.py tests/test_runtime.py
+      - name: Check GHXST browser JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("public/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script\\b([^>]*)>([\\s\\S]*?)</script>", html, re.I)
+          inline = [body for attrs, body in scripts if not re.search(r"\\bsrc\\s*=", attrs, re.I) and body.strip()]
+          if len(inline) != 1:
+              raise SystemExit(f"Expected one inline application script, found {len(inline)}")
+          Path("/tmp/ghxst-inline.js").write_text(inline[0], encoding="utf-8")
+          PY
+          node --check /tmp/ghxst-inline.js
       - name: Run runtime regression tests
         run: python -m unittest discover -s tests -v
