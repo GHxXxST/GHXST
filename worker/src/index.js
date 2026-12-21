@@ -5,8 +5,8 @@ function workspaceAuthorized(request, env) { return Boolean(env.GHXST_WORKSPACE_
 function safeRepoPath(path) {
   const p = String(path || "").replace(/^\/+/, "");
   if (!p || p.length > 240 || p.split("/").some(x => !x || x === "." || x === "..") ||
+      !(GH_ALLOWED_ROOTS.some(root => p === root || p.startsWith(root + "/")))) return null;
   if (/(^|\/)(\.env|secrets?)(\.|$)/i.test(p) || p.includes("wrangler.toml")) return null;
-  if (/(^|\\/)(\\.env|secrets?)(\\.|$)/i.test(p) || p.includes("wrangler.toml")) return null;
   return p;
 }
 async function githubRequest(env, path, options = {}) {
