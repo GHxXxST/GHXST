@@ -16,3 +16,15 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           command: deploy
           workingDirectory: worker
+      - name: Verify live GHXST API and AI inference
+        run: |
+          set -euo pipefail
+          BASE="https://ghxst-core.brayden-w-thurman.workers.dev"
+          curl --fail --silent --show-error "$BASE/health" | tee /tmp/ghxst-health.json
+          node -e "const d=require('/tmp/ghxst-health.json'); if(d.status!=='ok'||!d.model_ready) process.exit(1)"
+          curl --fail --silent --show-error "$BASE/api/chat" \
+            -H "Content-Type: application/json" \
+            -H "Origin: https://ghxst-workspace.onrender.com" \
+            --data '{"message":"Reply with the single word READY.","history":[]}' \
+            | tee /tmp/ghxst-chat.json
+          node -e "const d=require('/tmp/ghxst-chat.json'); if(typeof d.reply!=='string'||!d.reply.trim()) process.exit(1); console.log('GHXST inference verified:', d.model)"
