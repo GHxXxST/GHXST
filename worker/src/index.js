@@ -119,9 +119,9 @@ export default {
       const prior=history.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").map(m=>({role:m.role,content:m.content.slice(0,6000)}));
       let reply,usedModel=MODEL;
       if(images.length){
-        const content=[{type:"text",text:message}];
-        for(const data of images)content.push({type:"image_url",image_url:{url:data}});
-        const result=await env.AI.run(VISION_MODEL,{messages:[system,...prior,{role:"user",content}],max_tokens:800,temperature:0.55});
+        if(images.length!==1)return response({detail:"Attach one image per message for image analysis."},400,origin);
+        const messages=[system,...prior,{role:"user",content:message}];
+        const result=await env.AI.run(VISION_MODEL,{messages,image:images[0],max_tokens:800,temperature:0.55});
         reply=result.response||result.output_text||"";
         usedModel=VISION_MODEL;
       }else{
