@@ -54,9 +54,9 @@ export default {
     const topic=String(body.topic||"").trim();if(!topic)return response({detail:"A topic is required"},400,origin);if(topic.length>500)return response({detail:"Topic too long"},413,origin);
     try{
       await ensureKnowledgeStore(env);
-      const teacher=await infer(env,[{role:"user",content:"Create an accurate, concise reference lesson for this topic. Include key concepts, a practical example, and limitations. Flag uncertainty and do not invent citations: "+topic}],500);
-      const critique=await infer(env,[{role:"user",content:"Critique this lesson for factual errors, unsupported claims, and omissions. Be strict and concise: "+teacher}],350);
-      const lesson=await infer(env,[{role:"user",content:"Revise this into a reliable concise reference note using the critique. Correct errors, retain caveats, and do not invent facts. Lesson: "+teacher+" Critique: "+critique}],450);
+      const teacher=await infer(env,[{role:"user",content:"Create a complete concise reference lesson of at most 250 words. Include accurate key concepts, one correct practical example, and important limitations. Check code examples for syntax and semantic correctness. Flag uncertainty and do not invent citations: "+topic}],700);
+      const critique=await infer(env,[{role:"user",content:"Critique this lesson for factual errors, unsupported claims, and omissions. Be strict. Do not label valid language features as errors; verify code semantics before criticizing them: "+teacher}],500);
+      const lesson=await infer(env,[{role:"user",content:"Revise this into a complete reliable reference note of at most 250 words using the critique. Correct only genuine errors, retain caveats, and do not invent facts. Lesson: "+teacher+" Critique: "+critique}],700);
       await env.DB.prepare("INSERT INTO ghxst_knowledge (topic,lesson,critique,source,updated_at) VALUES (?1,?2,?3,'growth-lab',CURRENT_TIMESTAMP) ON CONFLICT(topic) DO UPDATE SET lesson=excluded.lesson,critique=excluded.critique,source='growth-lab',updated_at=CURRENT_TIMESTAMP").bind(topic,lesson,critique).run();
       const count=await env.DB.prepare("SELECT COUNT(*) AS count FROM ghxst_knowledge").first();
       return response({topic,lesson,critique,saved:true,knowledge_count:Number(count?.count||0),note:"Saved to GHXST's persistent knowledge base for retrieval in future chats. This is retrieval-augmented learning, not model-weight training."},200,origin)
