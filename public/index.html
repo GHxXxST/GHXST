@@ -79,7 +79,16 @@
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script><script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script></head>
 <body><div class="app">
 <aside class="side"><div class="brand"><div class="ghost">◉</div><div><b>GHXST</b><small>NEURAL WORKSPACE</small></div></div><div class="navlabel">WORKSPACE</div><nav class="nav"><button class="active" data-view="chat"><span>◈</span><i class="navtext">Neural Chat</i></button><button data-view="lab"><span>⌁</span><i class="navtext">Growth Lab</i></button><button data-view="files"><span>▧</span><i class="navtext">Knowledge</i></button><button data-view="studio"><span>✧</span><i class="navtext">Creative Studio</i></button></nav><div class="sidebottom"><div class="statusbox"><div class="statusline"><i id="sideLed" class="led"></i><b id="sideState">Connecting</b></div><div class="tiny" id="sideModel">Cloudflare Workers AI</div><button class="sideAction" id="settingsBtn">⚙ Settings / connection</button></div></div></aside>
-<main class="main"><header class="topbar"><div class="pagetitle" id="pageTitle">Neural Chat<small>Private workspace · persistent knowledge retrieval</small></div><div class="topright"><span class="pill">● LOCAL SESSION</span><span class="pill" id="topStatus">CONNECTING</span><button class="iconbtn" id="featuresToggle" title="Open GHXST features">☰ Features</button><button class="iconbtn" id="toggleWorkspace" title="Toggle workspace files">▤ Files</button><button class="iconbtn" id="newChat" title="New chat">＋</button><div id="featuresMenu" class="features-menu hidden"><button data-open="chat">◈ Neural Chat</button><button data-open="lab">⌁ Growth Lab</button><button data-open="files">▧ Knowledge Vault</button><button data-open="studio">✧ Creative Studio</button><button id="menuSettings">⚙ Connection Settings</button><button id="memoryManager">✧ Memory Notes</button><button id="menuExport">⇩ Export Conversation</button></div></div></header>
+<main class="main"><header class="topbar"><div class="pagetitle" id="pageTitle">Neural Chat<small>Private workspace · persistent knowledge retrieval</small></div><div class="topright"><span class="pill">● LOCAL SESSION</span><span class="pill" id="topStatus">CONNECTING</span><button class="iconbtn" id="featuresToggle" title="Open GHXST features">☰ Features</button><button class="iconbtn" id="toggleWorkspace" title="Toggle workspace files">▤ Files</button><button class="iconbtn" id="newChat" title="New chat">＋</button><div id="featuresMenu" class="features-menu hidden"><button data-open="chat">◈ Neural Chat</button><button data-open="lab">⌁ Growth Lab</button><button data-open="files">▧ Knowledge Vault</button><button data-open="studio">✧ Creative Studio</button><button id="menuSettings">⚙ Connection Settings</button><button id="memoryManager">✧ Memory Notes</button><button id="menuExport">⇩ Export Conversation</button></div></div><button class="iconbtn" id="agentToggle" title="Plan and approve agent actions">⚡ Agent</button></header>
+<section id="agentPanel" class="hidden" style="position:fixed;z-index:50;right:14px;top:76px;width:min(440px,calc(100vw - 28px));max-height:78vh;overflow:auto;background:#0d1724;border:1px solid #31506a;border-radius:16px;padding:16px;box-shadow:0 20px 70px #000b">
+  <div style="display:flex;justify-content:space-between;align-items:center"><b>GHXST CONTROLLED AGENT</b><button class="iconbtn" id="agentClose">✕</button></div>
+  <p class="tiny">GHXST can propose knowledge and repository actions. Nothing executes until you approve it. Repository access remains limited to the authorized GHXST project.</p>
+  <textarea id="agentTask" class="field" rows="4" placeholder="Tell GHXST what task to plan…" style="width:100%;margin:8px 0"></textarea>
+  <button class="action primary" id="agentPlan" style="width:100%">Plan task</button>
+  <div id="agentProposal" class="traceText" style="margin-top:12px;white-space:pre-wrap">No pending proposal.</div>
+  <button class="action primary hidden" id="agentApprove" style="width:100%;margin-top:10px">Approve and execute this action</button>
+  <button class="action hidden" id="agentReject" style="width:100%;margin-top:7px">Reject proposal</button>
+</section>
 <section id="chatView" class="view active" style="padding:0;min-height:0;overflow:hidden"><div class="workspace"><div class="chatcol"><div class="welcome"><div id="ghxstBeing" class="ghxst-being" data-state="idle" aria-label="GHXST animated avatar"><div class="being-halo"></div><div class="being-ring"></div><div class="being-core"><div class="being-mouth"></div></div></div><div><h1>GHXST</h1><p>Your AI. Your workspace. Always evolving.</p></div><div class="moodline"><i class="mooddot"></i><span id="moodLabel">ONLINE · AWARE</span></div></div><div id="log" class="chatlog" aria-live="polite"></div><div class="composerWrap"><div id="attachTray" class="attachTray"></div><div class="compose"><textarea id="message" rows="1" placeholder="Message GHXST…"></textarea><div class="composebar"><div class="toolsleft"><button class="roundbtn" id="attachBtn" title="Attach files">＋</button><button class="roundbtn" id="cameraBtn" title="Camera">◎</button><button class="roundbtn" id="micBtn" title="Voice dictation">🎙</button><button class="roundbtn" id="recordBtn" title="Record audio">◉</button></div><div class="toolsright"><span class="tiny" id="charCount">0 / 10000</span><button class="send" id="send">Transmit ↗</button></div></div></div><div class="hint">Enter to transmit · Shift + Enter for a new line · Attachments are previewed locally</div><input id="fileInput" type="file" multiple hidden accept="image/*,video/*,audio/*,.pdf,.txt,.md,.csv,.json,.doc,.docx"><input id="cameraInput" type="file" accept="image/*" capture="environment" hidden></div></div>
 <aside class="inspector"><div class="inspectHead"><b>GHXST WORKSPACE</b><span class="pill">LIVE REPO</span></div>
 <div class="card"><h3>PROJECT FILES · GHxXxST/GHXST</h3><div class="tiny">Read, edit and save files in GHXST's connected repository.</div><div id="repoFiles" class="traceText" style="margin-top:10px">Connecting workspace…</div><button class="action" id="connectWorkspace" style="width:100%;margin-top:9px">Authorize workspace</button><button class="action" id="refreshFiles" style="width:100%;margin-top:7px">↻ Refresh files</button></div>
@@ -95,7 +104,7 @@
 <script>
 const $=id=>document.getElementById(id),DEFAULT_WORKER='https://ghxst-core.brayden-w-thurman.workers.dev';let base=localStorage.getItem('ghxst-worker')||DEFAULT_WORKER,history=[],attachments=[],lastReply='',recorder=null,recordedChunks=[];
 try{history=JSON.parse(localStorage.getItem('ghxst-history')||'[]');if(!Array.isArray(history))history=[]}catch{history=[]}
-async function api(path,body){const headers={'Content-Type':'application/json'};if(path.startsWith('/api/workspace')){const key=sessionStorage.getItem('ghxst-workspace-key');if(key)headers.Authorization='Bearer '+key;}const r=await fetch(base.replace(/\/$/,'')+path,body?{method:'POST',headers,body:JSON.stringify(body)}:{headers});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.detail||'HTTP '+r.status);return d}
+async function api(path,body){const headers={'Content-Type':'application/json'};if(path.startsWith('/api/workspace')||path.startsWith('/api/agent')){const key=sessionStorage.getItem('ghxst-workspace-key');if(key)headers.Authorization='Bearer '+key;}const r=await fetch(base.replace(/\/$/,'')+path,body?{method:'POST',headers,body:JSON.stringify(body)}:{headers});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.detail||'HTTP '+r.status);return d}
 
 let currentFile=null,currentFileSha=null;
 async function loadRepoFiles(path=""){
@@ -157,5 +166,35 @@ document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{$('featuresMe
 $('menuSettings').onclick=()=>{$('featuresMenu').classList.add('hidden');$('settingsBtn').click()};$('memoryManager').onclick=()=>{$('featuresMenu').classList.add('hidden');manageMemories()};
 $('menuExport').onclick=()=>{$('featuresMenu').classList.add('hidden');$('exportChat').click()};
 document.addEventListener('click',e=>{if(!$('featuresMenu').contains(e.target)&&e.target!==$('featuresToggle'))$('featuresMenu').classList.add('hidden')});
+let pendingAgentApproval=null;
+$('agentToggle').onclick=()=>$('agentPanel').classList.toggle('hidden');
+$('agentClose').onclick=()=>$('agentPanel').classList.add('hidden');
+$('agentReject').onclick=()=>{pendingAgentApproval=null;$('agentProposal').textContent='Proposal rejected. No action was executed.';$('agentApprove').classList.add('hidden');$('agentReject').classList.add('hidden')};
+$('agentPlan').onclick=async()=>{
+ const task=$('agentTask').value.trim();if(!task)return;
+ $('agentPlan').disabled=true;$('agentProposal').textContent='Planning…';pendingAgentApproval=null;
+ try{
+  let context='';
+  if(currentFile&&currentFileSha)context='Current open file: '+currentFile+'\nCurrent GitHub SHA: '+currentFileSha+'\nCurrent file content:\n'+$('fileEditor').value;
+  const d=await api('/api/agent/plan',{task,context});
+  pendingAgentApproval=d.approval_id;
+  $('agentProposal').textContent='PROPOSED TOOL: '+d.tool+'\n\n'+d.summary+'\n\nARGUMENTS / PREVIEW:\n'+JSON.stringify(d.args,null,2)+'\n\nExpires: '+d.expires_at+'\n\nReview the complete proposal before approving.';
+  $('agentApprove').classList.remove('hidden');$('agentReject').classList.remove('hidden');
+  activity('Agent proposal ready','Waiting for your explicit approval');
+ }catch(e){$('agentProposal').textContent='Planning failed: '+e.message;activity('Agent planning failed',e.message)}
+ finally{$('agentPlan').disabled=false}
+};
+$('agentApprove').onclick=async()=>{
+ if(!pendingAgentApproval)return;
+ $('agentApprove').disabled=true;$('agentProposal').textContent+='\n\nExecuting approved action…';
+ try{
+  const d=await api('/api/agent/execute',{approval_id:pendingAgentApproval,approved:true});
+  $('agentProposal').textContent='EXECUTION CONFIRMED\n'+JSON.stringify(d.result,null,2);
+  activity('Agent action executed',d.tool+' completed and recorded');
+  if(d.tool==='workspace_write'){$('fileStatus').textContent='Agent committed '+d.result.path+' · '+d.result.commit;currentFileSha=d.result.sha}
+  pendingAgentApproval=null;$('agentApprove').classList.add('hidden');$('agentReject').classList.add('hidden');
+ }catch(e){$('agentProposal').textContent='Execution failed: '+e.message;activity('Agent execution failed',e.message)}
+ finally{$('agentApprove').disabled=false}
+};
 render();status();showEmpty();loadRepoFiles();$("connectWorkspace").onclick=()=>{const k=prompt("Paste the GHXST workspace access key you saved in Cloudflare Worker secrets. It stays in this browser session only.");if(k){sessionStorage.setItem("ghxst-workspace-key",k.trim());loadRepoFiles("");}};$("refreshFiles").onclick=()=>loadRepoFiles("");$("saveFile").onclick=saveRepoFile;$("toggleWorkspace").onclick=()=>{const p=document.querySelector('.inspector');p.classList.toggle('open')};
 </script></body></html>
