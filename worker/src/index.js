@@ -1,5 +1,5 @@
 const MODEL = "@cf/meta/llama-3.2-3b-instruct";
-const VISION_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
+const VISION_MODEL = "@cf/moondream/moondream3.1-9B-A2B";
 const GH_REPO = "GHxXxST/GHXST";
 const GH_ALLOWED_ROOTS = ["public", "worker/src", "tests"];
 function workspaceAuthorized(request, env) { return Boolean(env.GHXST_WORKSPACE_KEY) && request.headers.get("Authorization") === "Bearer " + env.GHXST_WORKSPACE_KEY; }
@@ -120,9 +120,8 @@ export default {
       let reply,usedModel=MODEL;
       if(images.length){
         if(images.length!==1)return response({detail:"Attach one image per message for image analysis."},400,origin);
-        const messages=[system,...prior,{role:"user",content:message}];
-        const result=await env.AI.run(VISION_MODEL,{messages,image:images[0],max_tokens:800,temperature:0.55});
-        reply=result.response||result.output_text||"";
+        const result=await env.AI.run(VISION_MODEL,{task:"query",image:images[0],question:message,reasoning:true,max_tokens:800,temperature:0.2});
+        reply=result.answer||result.caption||result.response||"";
         usedModel=VISION_MODEL;
       }else{
         const messages=[system,...prior,{role:"user",content:message}];
