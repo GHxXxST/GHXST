@@ -278,8 +278,8 @@ async function refreshCreativeStatus(){
  button.disabled=true;button.textContent='Checking…';
  try{
   const d=await api('/api/generate/image/status');
-  if(d.enabled){notice.textContent='Image generation is enabled. Maximum '+d.daily_limit+' images per day. Usage may incur charges after the free daily allocation. Video generation is not connected.';button.disabled=false;button.textContent='Generate image'}
-  else{notice.textContent='Image generation is disabled to prevent unexpected charges. The account owner must explicitly enable it after checking Workers AI billing. Video generation is not connected.';button.disabled=true;button.textContent='Image generation disabled'}
+  if(d.enabled){notice.textContent='Image generation is available. No GHXST daily cap or paid fallback; Cloudflare free allocation applies. Video generation is not connected.';button.disabled=false;button.textContent='Generate image'}
+  else{notice.textContent='Image service unavailable.';button.disabled=true;button.textContent='Unavailable'}
  }catch(e){notice.textContent='Could not check image-generation status: '+e.message;button.disabled=true;button.textContent='Unavailable'}
 }
 $('generateImage').onclick=async()=>{
@@ -292,7 +292,7 @@ $('generateImage').onclick=async()=>{
   if(!d.ok||!d.image)throw Error('The image service returned no image.');
   $('generatedImage').src=d.image;$('generatedImage').classList.remove('hidden');
   $('downloadGenerated').href=d.image;$('downloadGenerated').classList.remove('hidden');
-  $('creativeStatus').textContent='Generated with '+d.model+'. Remaining today: '+d.remaining_today;
+  $('creativeStatus').textContent='Generated with '+d.model+'. Free-tier usage only; no GHXST daily cap.';
  }catch(e){$('creativeStatus').textContent=e.message}
  finally{button.disabled=false}
 };
