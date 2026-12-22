@@ -208,6 +208,35 @@ export default {
       return response({saved:true,id,goal,plan,status:"proposed",next:"Review this plan, then run its research or experiment using approved tools."},200,origin);
     }catch(e){return response({detail:"Goal planning failed: "+String(e.message||e).slice(0,200)},503,origin)}
   }
+  if(url.pathname==="/api/evolve/run"&&request.method==="POST"){
+    let body;try{body=await request.json()}catch{return response({detail:"Invalid JSON"},400,origin)}
+    const goalId=String(body.goal_id||"").trim();
+    if(!goalId||goalId.length>80)return response({detail:"A valid goal_id is required."},400,origin);
+    let experimentId=null;
+    try{
+      await ensureKnowledgeStore(env);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS ghxst_evolve_goals (id TEXT PRIMARY KEY, goal TEXT NOT NULL, plan TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'proposed', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS ghxst_evolve_experiments (id TEXT PRIMARY KEY, goal_id TEXT, title TEXT NOT NULL, hypothesis TEXT NOT NULL, result TEXT, status TEXT NOT NULL DEFAULT 'proposed', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      const goal=await env.DB.prepare("SELECT id,goal,plan FROM ghxst_evolve_goals WHERE id=?1").bind(goalId).first();
+      if(!goal)return response({detail:"Learning goal not found."},404,origin);
+      const title="Evidence and skill experiment: "+goal.goal.slice(0,150);
+      const id=crypto.randomUUID();experimentId=id;
+      await env.DB.prepare("INSERT INTO ghxst_evolve_experiments (id,goal_id,title,hypothesis,status) VALUES (?1,?2,?3,?4,'running')").bind(id,goalId,title,"A structured study-and-critique cycle will produce a more useful, testable knowledge artifact than an unreviewed first draft.").run();
+      await env.DB.prepare("UPDATE ghxst_evolve_goals SET status='in_progress' WHERE id=?1").bind(goalId).run();
+      const notes=await env.DB.prepare("SELECT topic,lesson FROM ghxst_knowledge ORDER BY updated_at DESC LIMIT 6").all();
+      const context=(notes.results||[]).map(n=>n.topic+": "+n.lesson).join("\\n");
+      const research=await infer(env,[{role:"system",content:"You are performing an actual GHXST learning experiment using the model and supplied knowledge only. Do not claim external web research or citations. Separate established concepts, hypotheses, open questions, and practical tests. Produce a compact, technically useful study artifact with concrete examples and a verification checklist."},{role:"user",content:"Goal: "+goal.goal+"\\nExisting plan: "+goal.plan+"\\nRelevant saved knowledge: "+context}],900);
+      const critique=await infer(env,[{role:"system",content:"Act as a skeptical reviewer. Identify unsupported claims, ambiguity, missing prerequisites, incorrect examples, and ways to test the artifact. Do not invent corrections."},{role:"user",content:research}],700);
+      const revised=await infer(env,[{role:"system",content:"Revise the study artifact using only valid critique. Preserve uncertainty. Label it as model-generated and not externally sourced. End with 3 concrete next actions and measurable success criteria."},{role:"user",content:"Draft:\\n"+research+"\\nReviewer critique:\\n"+critique}],900);
+      const result=JSON.stringify({draft:research,critique,verified_note:revised,verification:"Model-assisted internal study and adversarial review only; no live web sources or external execution were used."});
+      await env.DB.prepare("INSERT INTO ghxst_knowledge (topic,lesson,critique,source,updated_at) VALUES (?1,?2,?3,'evolve-experiment',CURRENT_TIMESTAMP) ON CONFLICT(topic) DO UPDATE SET lesson=excluded.lesson,critique=excluded.critique,source='evolve-experiment',updated_at=CURRENT_TIMESTAMP").bind("Evolve experiment: "+goal.goal.slice(0,180),revised,critique).run();
+      await env.DB.prepare("UPDATE ghxst_evolve_experiments SET result=?1,status='completed' WHERE id=?2").bind(result,id).run();
+      return response({completed:true,goal_id:goalId,experiment_id:id,title,lesson:revised,critique,verification:"Model-assisted internal study and review. No live web research, external execution, or model-weight training occurred.",next:"Review the result, then test its checklist against real sources or code before treating claims as verified."},200,origin);
+    }catch(e){
+      if(experimentId)try{await env.DB.prepare("UPDATE ghxst_evolve_experiments SET status='failed',result=?1 WHERE id=?2").bind(String(e.message||e).slice(0,500),experimentId).run()}catch{}
+      return response({detail:"Evolve experiment failed: "+String(e.message||e).slice(0,200)},503,origin);
+    }
+  }
   if(url.pathname==="/api/generate/image/status"&&request.method==="GET"){
     return response({enabled:true,model:"@cf/black-forest-labs/flux-1-schnell",daily_limit:null,app_daily_limit:false,provider:"Cloudflare Workers AI free allocation",paid_fallback:false,video_generation:false},200,origin);
   }
