@@ -96,3 +96,21 @@ The optional Cloudflare Workers AI adapter is in `worker/`:
 Do not put the API token in source code, the HTML page, or a chat message. The workflow deploys the existing `ghxst-core` Worker; it does not create a paid Render service. Cloudflare free AI usage is capped and not unlimited.
 
 The worker is not live until the Cloudflare deployment workflow succeeds and its health endpoint responds.
+
+## Workspace tool bridge
+
+The self-hosted FastAPI runtime includes a restricted GitHub workspace bridge so GHXST can inspect its real project instead of inventing a local shell or filesystem.
+
+- `GET /api/tools/manifest` — lists available tools and their permissions.
+- `GET /api/tools/workspace/tree` — reads the allowlisted repository tree.
+- `GET /api/tools/workspace/file?path=README.md` — reads an allowlisted UTF-8 project file.
+- `GET /api/tools/actions/recent` — reads recent GitHub Actions results.
+- `POST /api/tools/tests/run` — dispatches the runtime test workflow on the configured branch.
+
+Chat requests mentioning a source audit, repository inspection, project files, architecture, dependencies, or tests automatically retrieve live GitHub evidence and add it to the model context. The evidence includes source blob SHAs so GHXST can distinguish current repository content from guesses.
+
+Repository reads work for this public repository without a token. Test dispatch requires an optional server-side `GHXST_GITHUB_TOKEN` with Actions write permission. Configure it only in the hosting provider's secret/environment settings; never put it in chat, source code, or frontend JavaScript. Without that token, GHXST can inspect the repository and report recent CI runs but cannot trigger a new run.
+
+The bridge is deliberately read-only for repository contents. It does not expose shell execution, secrets, arbitrary filesystem paths, repository writes, merges, or production deployments. File access is restricted to `README.md`, `main.py`, `requirements.txt`, `Dockerfile`, `render.yaml`, and the `.github/workflows`, `public`, `worker/src`, and `tests` directories. File reads are limited to 500 KB; audit context is limited to 26 KB.
+
+The Docker image must include both `main.py` and `ghxst_tools.py`. GitHub Actions runs the bridge security tests on pull requests and supports manual runtime-test dispatch.
