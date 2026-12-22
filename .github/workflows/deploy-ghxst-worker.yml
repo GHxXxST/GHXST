@@ -46,7 +46,7 @@ jobs:
           node -e "const d=require('/tmp/ghxst-evolve-after.json'); if(!d.goals.some(x=>x.goal==='Automated deployment verification: improve reliable image upload handling')) process.exit(1); console.log('Evolve persistence verified')"
           node <<'NODE'
           const fs=require('fs');
-          const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/S6sAAAAASUVORK5CYII=';
+          const png='iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAeklEQVR4nO3PUQkAIBTAwJfJsKYzjCH8OITBAtxm7fN1wwUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWPHYBrP5BhyzNGZkAAAAASUVORK5CYII=';
           fs.writeFileSync('/tmp/ghxst-image.json',JSON.stringify({message:'Describe this test image in one sentence.',history:[],images:['data:image/png;base64,'+png]}));
           NODE
           curl --fail --silent --show-error "$BASE/api/chat" -H "Content-Type: application/json" -H "Origin: https://ghxst-workspace.onrender.com" --data-binary @/tmp/ghxst-image.json | tee /tmp/ghxst-image.json.out
