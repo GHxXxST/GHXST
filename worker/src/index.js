@@ -228,8 +228,10 @@ export default {
         for(let i=0;i<images.length;i++){
           const question=images.length===1?message:message+" (Image "+(i+1)+" of "+images.length+")";
           const result=await env.AI.run(VISION_MODEL,{task:"query",image:images[i],question,reasoning:true,max_tokens:600,temperature:0.2});
-          const answer=result.answer||result.caption||result.response||"";
-          visualAnswers.push(images.length===1?answer:"Image "+(i+1)+": "+answer);
+          const candidate=result?.answer??result?.caption??result?.description??result?.response??result?.output_text??result?.result?.answer??result?.result?.caption??result?.result?.description??result?.result?.response??"";
+          const answer=Array.isArray(candidate)?candidate.map(part=>typeof part==="string"?part:part?.text||part?.content||"").join(""):typeof candidate==="string"?candidate:"";
+          if(!answer.trim())throw new Error("Vision model returned no readable answer (fields: "+(result&&typeof result==="object"?Object.keys(result).join(", "):typeof result)+").");
+          visualAnswers.push(images.length===1?answer.trim():"Image "+(i+1)+": "+answer.trim());
         }
         reply=visualAnswers.join("\n\n");
         usedModel=VISION_MODEL;
