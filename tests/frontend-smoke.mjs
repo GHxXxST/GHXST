@@ -46,7 +46,24 @@ try {
   await page.locator('[data-open="studio"]').click();
   await page.waitForFunction(() => document.querySelector("#creativeNotice")?.textContent.includes("No GHXST daily cap"), null, { timeout: 30000 });
   if (await page.locator("#generateImage").isDisabled()) throw new Error("Image generation should be enabled without an app-level lock");
+
   console.log("PASS: Creative Studio is enabled with no GHXST daily cap or paid fallback");
+
+  await page.locator("#featuresToggle").click();
+  await page.locator('[data-open="tests"]').click();
+  await page.locator("#testsView").waitFor({ state: "visible" });
+  await page.locator("#runDiagnostics").click();
+  await page.waitForFunction(() => /\d+ passed · \d+ failed/.test(document.querySelector("#testSummary")?.textContent || ""), null, { timeout: 60000 });
+  const testSummary = await page.locator("#testSummary").textContent();
+  if (!testSummary || !testSummary.endsWith("0 failed")) throw new Error("GHXST in-app diagnostics reported failures: " + testSummary);
+  console.log("PASS: in-app Test Center diagnostics completed with zero failures");
+
+  await page.locator("#inspectSystem").click();
+  await page.waitForFunction(() => document.querySelector("#selfReport")?.textContent.includes("API ROUTES"), null, { timeout: 30000 });
+  const selfReport = await page.locator("#selfReport").textContent();
+  if (!selfReport.includes("MODEL WEIGHTS EDITABLE: false") || !selfReport.includes("SOURCE CHANGE DETECTION")) throw new Error("Self-inspection report is missing key architecture or change-awareness details");
+  console.log("PASS: GHXST system inventory and source revision report rendered");
+
 
   if (failures.length) throw new Error("Browser JavaScript errors: " + failures.join("; "));
   console.log("PASS: no uncaught frontend JavaScript errors");
