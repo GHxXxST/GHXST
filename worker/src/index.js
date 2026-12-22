@@ -231,9 +231,10 @@ export default {
       const result=JSON.stringify({draft:research,critique,verified_note:revised,verification:"Model-assisted internal study and adversarial review only; no live web sources or external execution were used."});
       await env.DB.prepare("INSERT INTO ghxst_knowledge (topic,lesson,critique,source,updated_at) VALUES (?1,?2,?3,'evolve-experiment',CURRENT_TIMESTAMP) ON CONFLICT(topic) DO UPDATE SET lesson=excluded.lesson,critique=excluded.critique,source='evolve-experiment',updated_at=CURRENT_TIMESTAMP").bind("Evolve experiment: "+goal.goal.slice(0,180),revised,critique).run();
       await env.DB.prepare("UPDATE ghxst_evolve_experiments SET result=?1,status='completed' WHERE id=?2").bind(result,id).run();
+      await env.DB.prepare("UPDATE ghxst_evolve_goals SET status='completed' WHERE id=?1").bind(goalId).run();
       return response({completed:true,goal_id:goalId,experiment_id:id,title,lesson:revised,critique,verification:"Model-assisted internal study and review. No live web research, external execution, or model-weight training occurred.",next:"Review the result, then test its checklist against real sources or code before treating claims as verified."},200,origin);
     }catch(e){
-      if(experimentId)try{await env.DB.prepare("UPDATE ghxst_evolve_experiments SET status='failed',result=?1 WHERE id=?2").bind(String(e.message||e).slice(0,500),experimentId).run()}catch{}
+      if(experimentId)try{await env.DB.prepare("UPDATE ghxst_evolve_experiments SET status='failed',result=?1 WHERE id=?2").bind(String(e.message||e).slice(0,500),experimentId).run();await env.DB.prepare("UPDATE ghxst_evolve_goals SET status='proposed' WHERE id=?1").bind(goalId).run()}catch{}
       return response({detail:"Evolve experiment failed: "+String(e.message||e).slice(0,200)},503,origin);
     }
   }
