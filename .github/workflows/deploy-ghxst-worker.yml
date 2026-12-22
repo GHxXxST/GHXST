@@ -38,3 +38,16 @@ jobs:
             -H "Origin: https://ghxst-workspace.onrender.com" \
             | tee /tmp/ghxst-knowledge.json
           node -e "const d=require('/tmp/ghxst-knowledge.json'); if(!d.items||!d.items.some(x=>x.topic==='Writing maintainable Python functions')) process.exit(1); console.log('Knowledge retrieval verified:', d.items.length)"
+          curl --fail --silent --show-error "$BASE/api/evolve/status" -H "Origin: https://ghxst-workspace.onrender.com" | tee /tmp/ghxst-evolve-before.json
+          node -e "const d=require('/tmp/ghxst-evolve-before.json'); if(!Array.isArray(d.goals)||!Array.isArray(d.experiments)) process.exit(1); console.log('Evolve dashboard verified:', d.goals.length, 'goals;', d.experiments.length, 'experiments')"
+          curl --fail --silent --show-error "$BASE/api/evolve/goal" -H "Content-Type: application/json" -H "Origin: https://ghxst-workspace.onrender.com" --data '{"goal":"Automated deployment verification: improve reliable image upload handling"}' | tee /tmp/ghxst-evolve-goal.json
+          node -e "const d=require('/tmp/ghxst-evolve-goal.json'); if(!d.saved||!d.id||!d.plan||d.status!=='proposed') process.exit(1); console.log('Evolve goal creation verified:', d.id)"
+          curl --fail --silent --show-error "$BASE/api/evolve/status" -H "Origin: https://ghxst-workspace.onrender.com" | tee /tmp/ghxst-evolve-after.json
+          node -e "const d=require('/tmp/ghxst-evolve-after.json'); if(!d.goals.some(x=>x.goal==='Automated deployment verification: improve reliable image upload handling')) process.exit(1); console.log('Evolve persistence verified')"
+          node <<'NODE'
+          const fs=require('fs');
+          const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/S6sAAAAASUVORK5CYII=';
+          fs.writeFileSync('/tmp/ghxst-image.json',JSON.stringify({message:'Describe this test image in one sentence.',history:[],images:['data:image/png;base64,'+png]}));
+          NODE
+          curl --fail --silent --show-error "$BASE/api/chat" -H "Content-Type: application/json" -H "Origin: https://ghxst-workspace.onrender.com" --data-binary @/tmp/ghxst-image.json | tee /tmp/ghxst-image.json.out
+          node -e "const d=require('/tmp/ghxst-image.json.out'); if(typeof d.reply!=='string'||!d.reply.trim()||d.model!=='@cf/moondream/moondream3.1-9B-A2B') process.exit(1); console.log('Image inference verified:',d.model)"
