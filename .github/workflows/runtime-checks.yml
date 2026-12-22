@@ -5,6 +5,7 @@ on:
     branches: ["main", "ghxst/runtime-foundation"]
   pull_request:
     branches: ["main"]
+  workflow_dispatch:
 
 jobs:
   tests:
@@ -17,7 +18,7 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install "fastapi>=0.110" "pydantic>=2.0"
       - name: Check Python syntax
-        run: python -m py_compile main.py tests/test_runtime.py
+        run: python -m py_compile main.py ghxst_tools.py tests/test_runtime.py tests/test_tools.py
       - name: Check GHXST browser JavaScript syntax
         run: |
           python - <<'PY'
