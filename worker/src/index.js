@@ -84,6 +84,51 @@ export default {
     try{const knowledge_count=await ensureKnowledgeStore(env);return response({app:"GHXST",status:"ok",model:MODEL,model_ready:true,provider:"Cloudflare Workers AI",database_ready:true,knowledge_count,free_tier:"Usage-limited; daily free allocation applies"},200,origin)}
     catch(e){return response({app:"GHXST",status:"degraded",model:MODEL,model_ready:true,database_ready:false,error:String(e.message||e).slice(0,180)},503,origin)}
   }
+  if(url.pathname==="/api/self/manifest"&&request.method==="GET"){
+    try{
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS ghxst_self_state (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      let source_revision=null,source_url=null,source_error=null;
+      try{
+        const r=await fetch("https://api.github.com/repos/"+GH_REPO+"/commits/main",{headers:{"Accept":"application/vnd.github+json","User-Agent":"GHXST-Self-Awareness"}});
+        const d=await r.json().catch(()=>({}));
+        if(!r.ok)throw new Error(d.message||("GitHub HTTP "+r.status));
+        source_revision=d.sha||null;source_url=d.html_url||null;
+      }catch(e){source_error=String(e.message||e).slice(0,180)}
+      let previous_revision=null,change_detected=false,first_observation=false;
+      if(source_revision){
+        const prior=await env.DB.prepare("SELECT value FROM ghxst_self_state WHERE key='observed_main_revision'").first();
+        previous_revision=prior?.value||null;
+        first_observation=!previous_revision;
+        change_detected=Boolean(previous_revision&&previous_revision!==source_revision);
+        await env.DB.prepare("INSERT INTO ghxst_self_state (key,value,updated_at) VALUES ('observed_main_revision',?1,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP").bind(source_revision).run();
+      }
+      const routes=[
+        ["GET","/health","Worker and database health"],
+        ["GET","/api/status","Model and service status"],
+        ["GET","/api/knowledge","Saved knowledge retrieval"],
+        ["GET","/api/workspace/tree","Repository listing (workspace authorization required)"],
+        ["GET","/api/workspace/file","Repository file reading (workspace authorization required)"],
+        ["POST","/api/workspace/write","Direct workspace commit (workspace authorization required)"],
+        ["POST","/api/agent/plan","Structured tool planning and approval creation"],
+        ["POST","/api/agent/execute","Execute a previously approved action"],
+        ["GET","/api/evolve/status","Learning goals and experiment history"],
+        ["POST","/api/evolve/goal","Create a learning goal"],
+        ["POST","/api/evolve/run","Run a draft, critique, and revision experiment"],
+        ["GET","/api/generate/image/status","Image generation availability"],
+        ["POST","/api/generate/image","Image generation"],
+        ["POST","/api/chat","Chat and multimodal inference"],
+        ["POST","/api/learn","Save a learning note"]
+      ];
+      return response({
+        identity:{name:"GHXST",model:MODEL,provider:"Cloudflare Workers AI",repository:GH_REPO},
+        runtime:{platform:"Cloudflare Workers",database:"Cloudflare D1",frontend:"Static web app hosted on Render",deployed_revision:env.GHXST_BUILD_SHA||null,deployment_revision_verifiable:Boolean(env.GHXST_BUILD_SHA)},
+        source:{branch:"main",revision:source_revision,url:source_url,error:source_error,previously_observed_revision:previous_revision,first_observation,change_detected,compare_url:change_detected&&previous_revision?"https://github.com/"+GH_REPO+"/compare/"+previous_revision+"..."+source_revision:null},
+        inventory:{routes,database_tables:["ghxst_knowledge","ghxst_agent_approvals","ghxst_evolve_goals","ghxst_evolve_experiments","ghxst_self_state"],integrations:["Workers AI","D1","GitHub API"],model_weights_editable:false},
+        interpretation:change_detected?"The repository's main branch changed since the previous observation. This does not prove the new code is deployed; compare the deployment revision and run regression tests.":first_observation?"Initial source baseline recorded. Future checks can detect repository revision changes.":"No repository revision change detected since the previous observation.",
+        checked_at:new Date().toISOString()
+      },200,origin);
+    }catch(e){return response({detail:"Self-inspection failed: "+String(e.message||e).slice(0,200)},503,origin)}
+  }
   if(url.pathname==="/api/knowledge"&&request.method==="GET"){
     try{const knowledge_count=await ensureKnowledgeStore(env);const result=await env.DB.prepare("SELECT topic,lesson,source,updated_at FROM ghxst_knowledge ORDER BY updated_at DESC LIMIT 100").all();return response({knowledge_count,items:result.results||[]},200,origin)}
     catch(e){return response({detail:"Knowledge store unavailable: "+String(e.message||e).slice(0,180)},503,origin)}
