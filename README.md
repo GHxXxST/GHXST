@@ -81,7 +81,7 @@ python -m unittest discover -s tests -v
 The browser workspace is published at https://ghxst-workspace.onrender.com. It is a static site and does not itself run a model.
 
 The optional Cloudflare Workers AI adapter is in `worker/`:
-- Model: `@cf/meta/llama-3.2-3b-instruct`
+- Model: `@cf/google/gemma-4-26b-a4b-it` (Gemma 4 26B A4B; reasoning, function calling, vision, 256K context)
 - Worker routes: `/health`, `/api/status`, `/api/chat`, and `/api/learn`
 - The browser stores conversation history locally and sends recent turns to the worker.
 - Cloudflare Workers AI currently includes a daily free allocation; usage is limited and requests fail when the free allowance is exhausted. See the current [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/).
