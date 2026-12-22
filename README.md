@@ -114,3 +114,16 @@ Repository reads work for this public repository without a token. Test dispatch 
 The bridge is deliberately read-only for repository contents. It does not expose shell execution, secrets, arbitrary filesystem paths, repository writes, merges, or production deployments. File access is restricted to `README.md`, `main.py`, `requirements.txt`, `Dockerfile`, `render.yaml`, and the `.github/workflows`, `public`, `worker/src`, and `tests` directories. File reads are limited to 500 KB; automatic chat audit context is limited to 15 KB. The bridge source itself is readable at `ghxst_tools.py`.
 
 The Docker image must include both `main.py` and `ghxst_tools.py`. GitHub Actions runs the bridge security tests on pull requests and supports manual runtime-test dispatch.
+
+
+### Live Worker inspection
+
+The Cloudflare Worker also exposes read-only inspection endpoints under `/api/tools/` and automatically attaches live GitHub repository evidence to chat requests that ask for a source audit, project files, architecture, dependencies, or tests. This read-only chat inspection works against the public repository without the workspace key. It reads the allowlisted project tree and selected files, includes GitHub blob SHAs, and marks truncated or unavailable files.
+
+- `GET /api/tools/manifest`
+- `GET /api/tools/workspace/tree`
+- `GET /api/tools/workspace/file?path=worker/src/index.js`
+- `GET /api/tools/actions/recent`
+- `POST /api/tools/tests/run` — requires the existing workspace access key and GitHub token; dispatches the runtime test workflow on `main`.
+
+Repository writes remain behind the existing agent proposal and explicit approval flow. Public read-only inspection does not grant write access or expose secret values. The Worker still cannot inspect its own deployed bundle or model weights; it inspects the repository source that is available on GitHub.
