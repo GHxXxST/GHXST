@@ -173,6 +173,33 @@ export default {
       return response({status:"executed",tool:plan.tool,result},200,origin);
     }catch(e){return response({detail:"Agent execution failed: "+String(e.message||e).slice(0,220)},503,origin)}
   }
+  if(url.pathname==="/api/evolve/status"&&request.method==="GET"){
+    try{
+      await ensureKnowledgeStore(env);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS ghxst_evolve_goals (id TEXT PRIMARY KEY, goal TEXT NOT NULL, plan TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'proposed', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS ghxst_evolve_experiments (id TEXT PRIMARY KEY, goal_id TEXT, title TEXT NOT NULL, hypothesis TEXT NOT NULL, result TEXT, status TEXT NOT NULL DEFAULT 'proposed', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      const goals=await env.DB.prepare("SELECT id,goal,plan,status,created_at FROM ghxst_evolve_goals ORDER BY created_at DESC LIMIT 20").all();
+      const experiments=await env.DB.prepare("SELECT id,goal_id,title,hypothesis,result,status,created_at FROM ghxst_evolve_experiments ORDER BY created_at DESC LIMIT 20").all();
+      const knowledge=await env.DB.prepare("SELECT COUNT(*) AS count FROM ghxst_knowledge").first();
+      return response({mission:"Learn, explore, create, solve problems, and improve through verified experiments.",knowledge_count:Number(knowledge?.count||0),goals:goals.results||[],experiments:experiments.results||[]},200,origin);
+    }catch(e){return response({detail:"Evolve dashboard unavailable: "+String(e.message||e).slice(0,180)},503,origin)}
+  }
+  if(url.pathname==="/api/evolve/goal"&&request.method==="POST"){
+    let body;try{body=await request.json()}catch{return response({detail:"Invalid JSON"},400,origin)}
+    const goal=String(body.goal||"").trim();
+    if(!goal||goal.length>1200)return response({detail:"Goal must be 1–1200 characters."},400,origin);
+    try{
+      await ensureKnowledgeStore(env);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS ghxst_evolve_goals (id TEXT PRIMARY KEY, goal TEXT NOT NULL, plan TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'proposed', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS ghxst_evolve_experiments (id TEXT PRIMARY KEY, goal_id TEXT, title TEXT NOT NULL, hypothesis TEXT NOT NULL, result TEXT, status TEXT NOT NULL DEFAULT 'proposed', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      const notes=await env.DB.prepare("SELECT topic,lesson FROM ghxst_knowledge ORDER BY updated_at DESC LIMIT 8").all();
+      const context=(notes.results||[]).map(n=>n.topic+": "+n.lesson).join("\\n");
+      const plan=await infer(env,[{role:"system",content:"You are GHXST Evolve's research planner. Turn goals into a concise, evidence-conscious plan with: objective, 3-5 steps, one falsifiable experiment, success metric, risks, and what to learn next. Do not claim research or execution has happened. Prefer free tools and public documentation. Return plain text."},{role:"user",content:"Goal: "+goal+"\\nRelevant saved knowledge: "+context}],900);
+      const id=crypto.randomUUID();
+      await env.DB.prepare("INSERT INTO ghxst_evolve_goals (id,goal,plan,status) VALUES (?1,?2,?3,'proposed')").bind(id,goal,plan).run();
+      return response({saved:true,id,goal,plan,status:"proposed",next:"Review this plan, then run its research or experiment using approved tools."},200,origin);
+    }catch(e){return response({detail:"Goal planning failed: "+String(e.message||e).slice(0,200)},503,origin)}
+  }
   if(url.pathname==="/api/chat"&&request.method==="POST"){
     let body;try{body=await request.json()}catch{return response({detail:"Invalid JSON"},400,origin)}
     const message=String(body.message||"").trim();if(!message)return response({detail:"Message cannot be empty"},400,origin);if(message.length>10000)return response({detail:"Message too long"},413,origin);
