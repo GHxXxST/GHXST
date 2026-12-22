@@ -42,7 +42,8 @@ try {
   if (!last || last.includes("could not complete that message")) throw new Error("Image upload failed: " + last);
   console.log("PASS: image upload displayed a successful assistant response");
 
-  await page.locator('button[data-view="studio"]').click();
+  await page.locator("#featuresToggle").click();
+  await page.locator('[data-open="studio"]').click();
   await page.waitForFunction(() => document.querySelector("#creativeNotice")?.textContent.includes("disabled"), null, { timeout: 30000 });
   if (!(await page.locator("#generateImage").isDisabled())) throw new Error("Image generation should remain disabled until explicitly enabled");
   console.log("PASS: Creative Studio reports image generation locked without enabling paid usage");
