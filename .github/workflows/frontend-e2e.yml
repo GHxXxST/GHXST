@@ -1,5 +1,7 @@
 name: GHXST Frontend Browser Tests
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
     paths:
@@ -9,6 +11,28 @@ on:
       - ".github/workflows/frontend-e2e.yml"
   workflow_dispatch:
 jobs:
+  source-validation:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate GHXST page source and self-test controls
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const html = fs.readFileSync('public/index.html', 'utf8');
+          for (const id of ['testsView','runDiagnostics','runFullTest','testResults','testSummary','testTimestamp']) {
+            if (!html.includes('id="' + id + '"')) throw new Error('Missing required Test Center element: ' + id);
+          }
+          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+          if (!scripts.length) throw new Error('No inline application script found');
+          fs.writeFileSync('/tmp/ghxst-inline.js', scripts.map(x => x[1]).join('\\n'));
+          console.log('PASS: Test Center markup and app script found');
+          NODE
+          node --check /tmp/ghxst-inline.js
   browser-smoke:
     runs-on: ubuntu-latest
     steps:
