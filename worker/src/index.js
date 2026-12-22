@@ -208,6 +208,9 @@ export default {
       return response({saved:true,id,goal,plan,status:"proposed",next:"Review this plan, then run its research or experiment using approved tools."},200,origin);
     }catch(e){return response({detail:"Goal planning failed: "+String(e.message||e).slice(0,200)},503,origin)}
   }
+  if(url.pathname==="/api/generate/image/status"&&request.method==="GET"){
+    return response({enabled:env.ENABLE_IMAGE_GENERATION==="true",model:"@cf/black-forest-labs/flux-1-schnell",daily_limit:3,video_generation:false},200,origin);
+  }
   if(url.pathname==="/api/generate/image"&&request.method==="POST"){
     let body;try{body=await request.json()}catch{return response({detail:"Invalid JSON"},400,origin)}
     const prompt=String(body.prompt||"").trim();
