@@ -2,7 +2,7 @@ name: GHXST runtime checks
 
 on:
   push:
-    branches: ["main", "ghxst/runtime-foundation"]
+    branches: ["main", "ghxst/runtime-foundation", "feature/**"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
