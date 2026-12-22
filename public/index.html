@@ -178,7 +178,6 @@ $('agentClose').onclick=()=>$('agentPanel').classList.add('hidden');
 async function startSelfImprovement(path){
  $('agentPanel').classList.remove('hidden');
  $('agentProposal').textContent='Reading '+path+' from GitHub…';
- $('agentPlan').disabled=true;
  try{
   const d=await api('/api/workspace/file?path='+encodeURIComponent(path));
   currentFile=d.path;currentFileSha=d.sha;$('fileEditor').value=d.content;
