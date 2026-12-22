@@ -1,4 +1,6 @@
-import { chromium } from "playwright";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { chromium } = require("/tmp/ghxst-e2e/node_modules/playwright");
 
 const base = process.env.GHXST_URL || "https://ghxst-workspace.onrender.com";
 const browser = await chromium.launch({ headless: true });
