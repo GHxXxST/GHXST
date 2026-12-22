@@ -1,4 +1,4 @@
-const MODEL = "@cf/meta/llama-3.2-3b-instruct";
+const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const VISION_MODEL = "@cf/moondream/moondream3.1-9B-A2B";
 const GH_REPO = "GHxXxST/GHXST";
 const GH_ALLOWED_ROOTS = ["public", "worker/src", "tests"];
