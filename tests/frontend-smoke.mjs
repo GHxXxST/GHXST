@@ -53,7 +53,7 @@ try {
   await page.locator('[data-open="tests"]').click();
   await page.locator("#testsView").waitFor({ state: "visible" });
   await page.locator("#runDiagnostics").click();
-  await page.waitForFunction(() => /\\d+ passed · \\d+ failed/.test(document.querySelector("#testSummary")?.textContent || ""), null, { timeout: 60000 });
+  await page.waitForFunction(() => /\d+ passed · \d+ failed/.test(document.querySelector("#testSummary")?.textContent || ""), null, { timeout: 60000 });
   const testSummary = await page.locator("#testSummary").textContent();
   if (!testSummary || !testSummary.endsWith("0 failed")) throw new Error("GHXST in-app diagnostics reported failures: " + testSummary);
   console.log("PASS: in-app Test Center diagnostics completed with zero failures");
