@@ -50,4 +50,4 @@ jobs:
           fs.writeFileSync('/tmp/ghxst-image.json',JSON.stringify({message:'Describe this test image in one sentence.',history:[],images:['data:image/png;base64,'+png]}));
           NODE
           curl --fail --silent --show-error "$BASE/api/chat" -H "Content-Type: application/json" -H "Origin: https://ghxst-workspace.onrender.com" --data-binary @/tmp/ghxst-image.json | tee /tmp/ghxst-image.json.out
-          node -e "const d=require('/tmp/ghxst-image.json.out'); if(typeof d.reply!=='string'||!d.reply.trim()||d.model!=='@cf/google/gemma-4-26b-a4b-it') process.exit(1); console.log('Image inference verified:',d.model)"
+          node -e "const d=JSON.parse(require('fs').readFileSync('/tmp/ghxst-image.json.out','utf8')); if(typeof d.reply!=='string'||!d.reply.trim()||d.model!=='@cf/google/gemma-4-26b-a4b-it') process.exit(1); console.log('Image inference verified:',d.model)"
