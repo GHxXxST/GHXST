@@ -227,15 +227,17 @@ export default {
         const visualAnswers=[];
         for(let i=0;i<images.length;i++){
           const question=images.length===1?message:message+" (Image "+(i+1)+" of "+images.length+")";
-          let result=await env.AI.run(VISION_MODEL,{task:"query",image:images[i],question,reasoning:true,max_tokens:600,temperature:0.2});
-          if(result&&typeof result.json==="function")result=await result.json();
+          let result=null,queryFailure="";
+          try{result=await env.AI.run(VISION_MODEL,{task:"query",image:images[i],question,reasoning:true,max_tokens:600,temperature:0.2});if(result&&typeof result.json==="function")result=await result.json()}catch(e){queryFailure=String(e.message||e).slice(0,160)}
           let candidate=result?.answer??result?.caption??result?.description??result?.response??result?.output_text??result?.result?.answer??result?.result?.caption??result?.result?.description??result?.result?.response??"";
           let answer=Array.isArray(candidate)?candidate.map(part=>typeof part==="string"?part:part?.text||part?.content||"").join(""):typeof candidate==="string"?candidate:"";
           if(!answer.trim()){
-            result=await env.AI.run(VISION_MODEL,{task:"caption",image:images[i],caption_length:"normal",max_tokens:600,temperature:0.2});
-            if(result&&typeof result.json==="function")result=await result.json();
-            candidate=result?.caption??result?.description??result?.answer??result?.response??result?.output_text??result?.result?.caption??result?.result?.description??"";
-            answer=Array.isArray(candidate)?candidate.map(part=>typeof part==="string"?part:part?.text||part?.content||"").join(""):typeof candidate==="string"?candidate:"";
+            try{
+              result=await env.AI.run(VISION_MODEL,{task:"caption",image:images[i],caption_length:"normal",max_tokens:600,temperature:0.2});
+              if(result&&typeof result.json==="function")result=await result.json();
+              candidate=result?.caption??result?.description??result?.answer??result?.response??result?.output_text??result?.result?.caption??result?.result?.description??"";
+              answer=Array.isArray(candidate)?candidate.map(part=>typeof part==="string"?part:part?.text||part?.content||"").join(""):typeof candidate==="string"?candidate:"";
+            }catch(e){throw new Error("Vision query failed: "+(queryFailure||"no answer")+"; caption fallback failed: "+String(e.message||e).slice(0,160))}
           }
           if(!answer.trim())throw new Error("Vision model returned no readable answer after query and caption fallback (fields: "+(result&&typeof result==="object"?Object.keys(result).join(", "):typeof result)+").");
           visualAnswers.push(images.length===1?answer.trim():"Image "+(i+1)+": "+answer.trim());
