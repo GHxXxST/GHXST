@@ -6,6 +6,9 @@ import sqlite3
 import time
 from pathlib import Path
 from typing import Optional
+import re
+
+import ghxst_tools
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -128,6 +131,43 @@ def status():
         c.close()
 
 
+@app.get("/api/tools/manifest")
+def tools_manifest():
+    return ghxst_tools.manifest()
+
+
+@app.get("/api/tools/workspace/tree")
+def tools_workspace_tree(path: str = ""):
+    try:
+        return ghxst_tools.workspace_tree(path)
+    except ghxst_tools.WorkspaceError as exc:
+        raise HTTPException(400 if "permitted workspace" in str(exc) else 502, str(exc)) from exc
+
+
+@app.get("/api/tools/workspace/file")
+def tools_workspace_file(path: str):
+    try:
+        return ghxst_tools.read_workspace_file(path)
+    except ghxst_tools.WorkspaceError as exc:
+        raise HTTPException(400 if "permitted workspace" in str(exc) else 502, str(exc)) from exc
+
+
+@app.get("/api/tools/actions/recent")
+def tools_recent_actions():
+    try:
+        return ghxst_tools.recent_actions()
+    except ghxst_tools.WorkspaceError as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+
+@app.post("/api/tools/tests/run")
+def tools_run_tests():
+    try:
+        return ghxst_tools.dispatch_runtime_tests()
+    except ghxst_tools.WorkspaceError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
 @app.post("/api/chat")
 def chat(body: Body):
     message = body.message.strip()
@@ -151,6 +191,16 @@ def chat(body: Body):
         if memory_rows:
             prompt_parts.append("Saved reference notes (use only when relevant):")
             prompt_parts.extend(f"- {r['topic']}: {r['lesson']}" for r in memory_rows)
+        if re.search(r"\b(inspect|audit|source code|repository|repo|project files|directory|file tree|architecture|dependencies|test suite|run tests)\b", message, re.I):
+            try:
+                prompt_parts.append(ghxst_tools.audit_context())
+            except ghxst_tools.WorkspaceError as exc:
+                prompt_parts.append("Workspace inspection attempted but unavailable: " + str(exc))
+        if re.search(r"\b(run|execute|start|trigger)\b.*\b(tests?|test suite|regression)\b", message, re.I):
+            try:
+                prompt_parts.append("TEST DISPATCH RESULT: " + str(ghxst_tools.dispatch_runtime_tests()))
+            except ghxst_tools.WorkspaceError as exc:
+                prompt_parts.append("TEST DISPATCH NOT COMPLETED: " + str(exc))
         prompt_parts.append("Conversation:")
         prompt_parts.extend(
             f"{'User' if row['role'] == 'user' else 'GHXST'}: {row['content']}"
