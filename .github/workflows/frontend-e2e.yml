@@ -1,0 +1,36 @@
+name: GHXST Frontend Browser Tests
+on:
+  push:
+    branches: [main]
+    paths:
+      - "public/**"
+      - "worker/**"
+      - "tests/**"
+      - ".github/workflows/frontend-e2e.yml"
+  workflow_dispatch:
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: |
+          npm install --prefix /tmp/ghxst-e2e playwright
+          /tmp/ghxst-e2e/node_modules/.bin/playwright install --with-deps chromium
+      - name: Wait for live GHXST services
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 60); do
+            if curl --fail --silent https://ghxst-workspace.onrender.com/ >/tmp/ghxst-frontend.html && grep -q 'GHXST // Neural Workspace' /tmp/ghxst-frontend.html && curl --fail --silent -H 'Origin: https://ghxst-workspace.onrender.com' https://ghxst-core.brayden-w-thurman.workers.dev/health >/tmp/ghxst-health.json; then
+              node -e "const d=require('/tmp/ghxst-health.json'); if(d.status==='ok'&&d.database_ready) process.exit(0); process.exit(1)" && break
+            fi
+            sleep 10
+          done
+      - name: Test chat, Evolve, and image upload on mobile viewport
+        env:
+          NODE_PATH: /tmp/ghxst-e2e/node_modules
+          GHXST_URL: https://ghxst-workspace.onrender.com
+        run: node tests/frontend-smoke.mjs
