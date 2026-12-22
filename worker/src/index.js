@@ -208,6 +208,22 @@ export default {
       return response({saved:true,id,goal,plan,status:"proposed",next:"Review this plan, then run its research or experiment using approved tools."},200,origin);
     }catch(e){return response({detail:"Goal planning failed: "+String(e.message||e).slice(0,200)},503,origin)}
   }
+  if(url.pathname==="/api/generate/image"&&request.method==="POST"){
+    let body;try{body=await request.json()}catch{return response({detail:"Invalid JSON"},400,origin)}
+    const prompt=String(body.prompt||"").trim();
+    if(!prompt||prompt.length>1800)return response({detail:"Prompt must be 1–1800 characters."},400,origin);
+    if(env.ENABLE_IMAGE_GENERATION!=="true")return response({detail:"Image generation is safely disabled. It can be enabled by the account owner after reviewing Workers AI usage and billing."},503,origin);
+    try{
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS ghxst_image_generation_usage (day TEXT PRIMARY KEY, count INTEGER NOT NULL DEFAULT 0)").run();
+      const day=new Date().toISOString().slice(0,10);
+      const usage=await env.DB.prepare("SELECT count FROM ghxst_image_generation_usage WHERE day=?1").bind(day).first();
+      if(Number(usage?.count||0)>=3)return response({detail:"Daily image-generation safety limit reached (3 images)."},429,origin);
+      const result=await env.AI.run("@cf/black-forest-labs/flux-1-schnell",{prompt,steps:4});
+      if(!result?.image||typeof result.image!=="string")throw new Error("Image model returned no image data.");
+      await env.DB.prepare("INSERT INTO ghxst_image_generation_usage (day,count) VALUES (?1,1) ON CONFLICT(day) DO UPDATE SET count=count+1").bind(day).run();
+      return response({ok:true,model:"@cf/black-forest-labs/flux-1-schnell",image:"data:image/jpeg;base64,"+result.image,remaining_today:Math.max(0,2-Number(usage?.count||0))},200,origin);
+    }catch(e){return response({detail:"Image generation failed: "+String(e.message||e).slice(0,180)},503,origin)}
+  }
   if(url.pathname==="/api/chat"&&request.method==="POST"){
     let body;try{body=await request.json()}catch{return response({detail:"Invalid JSON"},400,origin)}
     const message=String(body.message||"").trim();if(!message)return response({detail:"Message cannot be empty"},400,origin);if(message.length>10000)return response({detail:"Message too long"},413,origin);
