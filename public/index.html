@@ -240,10 +240,10 @@ async function inspectSystem(){
    '', 'MODEL WEIGHTS EDITABLE: '+d.inventory.model_weights_editable,
    '', 'Checked: '+d.checked_at
   ].filter(x=>x!==undefined);
-  $('selfReport').textContent=lines.join('\\n');
+  $('selfReport').textContent=lines.join('\n');
   if(d.source.change_detected){
    activity('Source revision changed','Running diagnostics; new source is not confirmed deployed.');
-   $('selfReport').textContent='⚠ SOURCE CHANGE DETECTED — this does not prove the changed code is deployed. Run tests and verify the deployment revision.\\n\\n'+$('selfReport').textContent;
+   $('selfReport').textContent='⚠ SOURCE CHANGE DETECTED — this does not prove the changed code is deployed. Run tests and verify the deployment revision.\n\n'+$('selfReport').textContent;
    await runSelfTests(false);
   }else if(d.source.first_observation){activity('Baseline recorded','Next inspection can detect repository changes.')}
   else activity('Self-inspection complete','No new repository revision detected.');
