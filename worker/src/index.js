@@ -227,10 +227,15 @@ export default {
         const visualAnswers=[];
         for(let i=0;i<images.length;i++){
           const question=images.length===1?message:message+" (Image "+(i+1)+" of "+images.length+")";
-          const result=await env.AI.run(VISION_MODEL,{task:"query",image:images[i],question,reasoning:true,max_tokens:600,temperature:0.2});
-          const candidate=result?.answer??result?.caption??result?.description??result?.response??result?.output_text??result?.result?.answer??result?.result?.caption??result?.result?.description??result?.result?.response??"";
-          const answer=Array.isArray(candidate)?candidate.map(part=>typeof part==="string"?part:part?.text||part?.content||"").join(""):typeof candidate==="string"?candidate:"";
-          if(!answer.trim())throw new Error("Vision model returned no readable answer (fields: "+(result&&typeof result==="object"?Object.keys(result).join(", "):typeof result)+").");
+          let result=await env.AI.run(VISION_MODEL,{task:"query",image:images[i],question,reasoning:true,max_tokens:600,temperature:0.2});
+          let candidate=result?.answer??result?.caption??result?.description??result?.response??result?.output_text??result?.result?.answer??result?.result?.caption??result?.result?.description??result?.result?.response??"";
+          let answer=Array.isArray(candidate)?candidate.map(part=>typeof part==="string"?part:part?.text||part?.content||"").join(""):typeof candidate==="string"?candidate:"";
+          if(!answer.trim()){
+            result=await env.AI.run(VISION_MODEL,{task:"caption",image:images[i],caption_length:"normal",max_tokens:600,temperature:0.2});
+            candidate=result?.caption??result?.description??result?.answer??result?.response??result?.output_text??result?.result?.caption??result?.result?.description??"";
+            answer=Array.isArray(candidate)?candidate.map(part=>typeof part==="string"?part:part?.text||part?.content||"").join(""):typeof candidate==="string"?candidate:"";
+          }
+          if(!answer.trim())throw new Error("Vision model returned no readable answer after query and caption fallback (fields: "+(result&&typeof result==="object"?Object.keys(result).join(", "):typeof result)+").");
           visualAnswers.push(images.length===1?answer.trim():"Image "+(i+1)+": "+answer.trim());
         }
         reply=visualAnswers.join("\n\n");
