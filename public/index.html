@@ -283,7 +283,8 @@ async function runSelfTests(full=false){
   activity('Self-test finished',passed+' passed · '+failed+' failed');
  }
 }
-$('inspectSystem').onclick=inspectSystem;\n$('runDiagnostics').onclick=()=>runSelfTests(false);
+$('inspectSystem').onclick=inspectSystem;
+$('runDiagnostics').onclick=()=>runSelfTests(false);
 $('runFullTest').onclick=()=>runSelfTests(true);
 
 render();status();showEmpty();loadRepoFiles();$("connectWorkspace").onclick=()=>{const k=prompt("Paste the GHXST workspace access key you saved in Cloudflare Worker secrets. It stays in this browser session only.");if(k){sessionStorage.setItem("ghxst-workspace-key",k.trim());loadRepoFiles("");}};$("refreshFiles").onclick=()=>loadRepoFiles("");$("saveFile").onclick=saveRepoFile;$("toggleWorkspace").onclick=()=>{const p=document.querySelector('.inspector');p.classList.toggle('open')};
