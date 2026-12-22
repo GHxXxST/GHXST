@@ -1,5 +1,4 @@
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
-const VISION_MODEL = "@cf/moondream/moondream3.1-9B-A2B";
 const GH_REPO = "GHxXxST/GHXST";
 const GH_ALLOWED_ROOTS = ["public", "worker/src", "tests"];
 function workspaceAuthorized(request, env) { return Boolean(env.GHXST_WORKSPACE_KEY) && request.headers.get("Authorization") === "Bearer " + env.GHXST_WORKSPACE_KEY; }
@@ -224,26 +223,10 @@ export default {
       const prior=history.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").map(m=>({role:m.role,content:m.content.slice(0,6000)}));
       let reply,usedModel=MODEL;
       if(images.length){
-        const visualAnswers=[];
-        for(let i=0;i<images.length;i++){
-          const question=images.length===1?message:message+" (Image "+(i+1)+" of "+images.length+")";
-          let result=null,queryFailure="";
-          try{result=await env.AI.run(VISION_MODEL,{task:"query",image:images[i],question,reasoning:true,max_tokens:600,temperature:0.2});if(result&&typeof result.json==="function")result=await result.json()}catch(e){queryFailure=String(e.message||e).slice(0,160)}
-          let candidate=result?.answer??result?.caption??result?.description??result?.response??result?.output_text??result?.result?.answer??result?.result?.caption??result?.result?.description??result?.result?.response??"";
-          let answer=Array.isArray(candidate)?candidate.map(part=>typeof part==="string"?part:part?.text||part?.content||"").join(""):typeof candidate==="string"?candidate:"";
-          if(!answer.trim()){
-            try{
-              result=await env.AI.run(VISION_MODEL,{task:"caption",image:images[i],caption_length:"normal",max_tokens:600,temperature:0.2});
-              if(result&&typeof result.json==="function")result=await result.json();
-              candidate=result?.caption??result?.description??result?.answer??result?.response??result?.output_text??result?.result?.caption??result?.result?.description??"";
-              answer=Array.isArray(candidate)?candidate.map(part=>typeof part==="string"?part:part?.text||part?.content||"").join(""):typeof candidate==="string"?candidate:"";
-            }catch(e){throw new Error("Vision query failed: "+(queryFailure||"no answer")+"; caption fallback failed: "+String(e.message||e).slice(0,160))}
-          }
-          if(!answer.trim())throw new Error("Vision model returned no readable answer after query and caption fallback (fields: "+(result&&typeof result==="object"?Object.keys(result).join(", "):typeof result)+").");
-          visualAnswers.push(images.length===1?answer.trim():"Image "+(i+1)+": "+answer.trim());
-        }
-        reply=visualAnswers.join("\n\n");
-        usedModel=VISION_MODEL;
+        const visualContent=[{type:"text",text:message||"Describe the attached image(s) and answer any question about them."},...images.map(url=>({type:"image_url",image_url:{url,detail:"auto"}}))];
+        const messages=[system,...prior,{role:"user",content:visualContent}];
+        reply=await infer(env,messages,1000);
+        usedModel=MODEL;
       }else{
         const messages=[system,...prior,{role:"user",content:message}];
         reply=await infer(env,messages,800);
