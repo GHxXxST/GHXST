@@ -60,6 +60,54 @@
 
 
 
+/* GHXST chat-first visual refresh */
+:root{--bg:#080b12;--panel:#101725;--line:#202c3e;--text:#edf3fc;--muted:#8b9bb0}
+html,body{height:100%;min-height:100%;overflow:hidden}
+.main{height:100dvh;max-height:100dvh;min-height:0}
+.topbar{height:62px;min-height:62px;padding:0 clamp(12px,3vw,28px);background:rgba(8,12,20,.94);border-bottom:1px solid #1d2a3b}
+.pagetitle{font-size:14px}.pagetitle small{font-size:10px}
+.topright{gap:7px}.topbar .iconbtn{border-radius:12px;padding:8px 11px}
+#chatView.view.active{height:calc(100dvh - 62px);min-height:0;padding:0}
+#chatView .workspace{min-height:0;height:100%;display:flex}
+#chatView .chatcol{width:100%;max-width:1120px;margin:0 auto;padding:0 clamp(12px,3vw,28px)}
+#chatView .welcome{min-height:56px;padding:7px 3px;border-bottom:1px solid rgba(42,57,76,.5)}
+#chatView .ghxst-being{width:38px;height:38px;flex-basis:38px}
+#chatView .welcome h1{font-size:12px;letter-spacing:2.5px}
+#chatView .welcome p{font-size:10px}
+#chatView .chatlog{width:100%;max-width:850px;padding:22px 2px 28px;gap:20px;scroll-padding-bottom:20px}
+#chatView .msg{max-width:min(78%,720px);gap:10px}
+#chatView .msg .avatar{width:29px;height:29px;flex-basis:29px;border-radius:50%;font-size:11px}
+#chatView .bubble{padding:13px 16px;border-radius:5px 17px 17px 17px;font-size:14px;line-height:1.7;box-shadow:0 5px 18px #0002}
+#chatView .user .bubble{border-radius:17px 5px 17px 17px;background:linear-gradient(135deg,#29264c,#1b2940)}
+#chatView .composerWrap{width:100%;max-width:850px;padding:10px 0 max(12px,env(safe-area-inset-bottom));border-top:1px solid #1b293a;background:linear-gradient(180deg,transparent,#080c14 14%)}
+#chatView .compose{padding:10px 12px 9px;border-radius:19px;background:#111a28;border:1px solid #2a3b52;box-shadow:0 12px 38px #0005}
+#chatView .compose textarea{min-height:42px;max-height:170px;padding:8px 7px;font-size:15px;line-height:1.5}
+#chatView .roundbtn{width:36px;height:36px;border-radius:12px}
+#chatView .send{min-height:40px;padding:9px 17px;border-radius:13px;font-size:13px}
+#chatView .hint{padding:6px 6px 0;font-size:10px}
+#chatView .empty{margin:auto;padding:18px;max-width:420px}
+#chatView .empty h2{font-size:16px}
+@media(max-width:560px){
+ .topbar{height:56px;min-height:56px;padding:0 12px}
+ .topright{gap:4px}
+ .topbar .iconbtn{padding:7px 8px;font-size:11px}
+ #chatView.view.active{height:calc(100dvh - 56px)}
+ #chatView .chatcol{padding:0 12px}
+ #chatView .welcome{min-height:51px;padding:6px 1px}
+ #chatView .ghxst-being{width:34px;height:34px;flex-basis:34px}
+ #chatView .moodline{font-size:8px;letter-spacing:.4px}
+ #chatView .chatlog{padding:16px 0 18px;gap:16px}
+ #chatView .msg{max-width:92%}
+ #chatView .bubble{padding:11px 13px;font-size:14px}
+ #chatView .composerWrap{padding:8px 0 max(10px,env(safe-area-inset-bottom))}
+ #chatView .compose{padding:8px 9px;border-radius:17px}
+ #chatView .compose textarea{min-height:40px;font-size:16px}
+ #chatView .roundbtn{width:34px;height:34px}
+ #chatView .send{min-height:38px;padding:8px 13px}
+ #chatView .hint{display:block;font-size:9px}
+}
+@media(max-width:380px){#chatView .toolsleft{gap:4px}#chatView .roundbtn{width:31px;height:31px}#chatView .send{padding:7px 10px}}
+
 /* Reliable mobile chat message rendering */
 #chatView #log{display:flex!important;flex-direction:column!important;align-items:stretch;visibility:visible;opacity:1}
 #chatView #log>.msg{display:flex!important;flex:0 0 auto;min-height:max-content;visibility:visible;opacity:1}
