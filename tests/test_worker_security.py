@@ -1,4 +1,7 @@
 from pathlib import Path
+import sqlite3
+import tempfile
+import threading
 import unittest
 
 
@@ -87,6 +90,57 @@ class WorkerApprovalSecurityTests(unittest.TestCase):
         self.assertIn('api("/api/agent/plan"', save)
         self.assertIn('pendingAgentApproval=d.approval_id', save)
         self.assertNotIn('api("/api/workspace/write"', save)
+
+
+    def test_file_editor_rejects_modified_or_mismatched_plan(self):
+        start = FRONTEND.index("async function saveRepoFile(){")
+        end = FRONTEND.index("function setMood", start)
+        save = FRONTEND[start:end]
+        self.assertIn("d.args?.path!==currentFile", save)
+        self.assertIn("d.args?.sha!==currentFileSha", save)
+        self.assertIn("d.args?.content!==content", save)
+        self.assertLess(save.index("d.args?.content!==content"), save.index("pendingAgentApproval=d.approval_id"))
+
+    def test_atomic_claim_allows_only_one_concurrent_winner(self):
+        with tempfile.NamedTemporaryFile(suffix=".sqlite3") as db_file:
+            setup = sqlite3.connect(db_file.name)
+            setup.execute("CREATE TABLE approvals (id TEXT PRIMARY KEY, action_json TEXT NOT NULL, status TEXT NOT NULL, expires_at TEXT NOT NULL)")
+            setup.execute("INSERT INTO approvals VALUES ('approval-1', '{}', 'pending', '9999-12-31T23:59:59.000Z')")
+            setup.commit()
+            setup.close()
+
+            barrier = threading.Barrier(2)
+            outcomes = []
+            outcome_lock = threading.Lock()
+
+            def claim():
+                conn = sqlite3.connect(db_file.name, timeout=5)
+                try:
+                    barrier.wait()
+                    row = conn.execute(
+                        "UPDATE approvals SET status='in_progress' "
+                        "WHERE id=? AND status='pending' AND expires_at>? "
+                        "RETURNING action_json,expires_at",
+                        ("approval-1", "2026-01-01T00:00:00.000Z"),
+                    ).fetchone()
+                    conn.commit()
+                    with outcome_lock:
+                        outcomes.append(row)
+                finally:
+                    conn.close()
+
+            workers = [threading.Thread(target=claim) for _ in range(2)]
+            for worker in workers:
+                worker.start()
+            for worker in workers:
+                worker.join(timeout=10)
+            self.assertTrue(all(not worker.is_alive() for worker in workers))
+            self.assertEqual(sum(row is not None for row in outcomes), 1)
+
+            verify = sqlite3.connect(db_file.name)
+            status = verify.execute("SELECT status FROM approvals WHERE id='approval-1'").fetchone()[0]
+            verify.close()
+            self.assertEqual(status, "in_progress")
 
 if __name__ == "__main__":
     unittest.main()
