@@ -132,8 +132,9 @@ class WorkerApprovalSecurityTests(unittest.TestCase):
         )
         dispatch = route[route.index('if(plan.tool==="test_dispatch")'):]
         self.assertIn('workspaceAuthorized(request,env,"test_dispatch")', dispatch)
-        self.assertIn('no unique correlation identifier', dispatch)
-        self.assertNotIn('/actions/workflows/', dispatch)
+        self.assertIn('display_title==="GHXST runtime checks · "+id', dispatch)
+        self.assertIn('run_id:run.id', dispatch)
+        self.assertIn('ghxst_approval_id:id', WORKER)
         self.assertNotIn("SET status='reconciled'", dispatch)
 
     def test_atomic_claim_allows_only_one_concurrent_winner(self):
