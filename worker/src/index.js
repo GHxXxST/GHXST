@@ -28,7 +28,7 @@ async function githubApi(env, path, options = {}) {
     }
   });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.message || ("GitHub API error " + r.status));
+  if (!r.ok) { const error = new Error(data.message || ("GitHub API error " + r.status)); error.status = r.status; throw error; }
   return data;
 }
 async function githubRead(env, path) {
@@ -379,6 +379,40 @@ export default {
         return response({detail:"Execution did not complete cleanly; approval is locked as indeterminate to prevent replay. Inspect GitHub before creating a new proposal. "+String(actionError.message||actionError).slice(0,180),status:"indeterminate"},503,origin);
       }
     }catch(e){return response({detail:"Agent execution failed: "+String(e.message||e).slice(0,220)},503,origin)}
+  }
+  if(url.pathname==="/api/agent/reconcile"&&request.method==="POST"){
+    let body;try{body=await request.json()}catch{return response({detail:"Invalid JSON"},400,origin)}
+    const id=String(body.approval_id||"").trim();
+    if(!id||id.length>80)return response({detail:"A valid approval_id is required."},400,origin);
+    try{
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS ghxst_agent_approvals (id TEXT PRIMARY KEY, action_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, expires_at TEXT NOT NULL)").run();
+      const row=await env.DB.prepare("SELECT action_json,status FROM ghxst_agent_approvals WHERE id=?1").bind(id).first();
+      if(!row)return response({detail:"Approval not found."},404,origin);
+      if(row.status!=="indeterminate")return response({detail:"Only indeterminate approvals can be reconciled.",status:row.status},409,origin);
+      const plan=JSON.parse(row.action_json),contract=plan.approval||{};
+      if(plan.tool==="workspace_write"){
+        if(!workspaceAuthorized(request,env,"write"))return response({detail:"Write permission key required for reconciliation."},401,origin);
+        const path=safeRepoPath(plan.args?.path);
+        if(!path||contract.approval_id!==id||contract.repo!==GH_REPO||contract.branch!=="main"||contract.file_path!==path||contract.base_sha!==plan.args?.sha||contract.op_type!=="WRITE"||!contract.content_sha256||contract.expires_at==null)throw new Error("Stored write approval contract is invalid.");
+        const branchName="ghxst/approved-"+id.slice(0,12);
+        try{await githubApi(env,"/git/ref/heads/"+branchName)}
+        catch(e){return response({status:"indeterminate",reconciled:false,detail:"GitHub did not confirm the approval branch. No retry or status reset was performed.",github_status:e.status||null},200,origin)}
+        const file=await githubApi(env,"/contents/"+path.split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(branchName));
+        if(file.type!=="file"||!file.content)return response({status:"indeterminate",reconciled:false,detail:"Approval branch exists, but the target file could not be verified. No retry was performed."},200,origin);
+        const actualHash=await sha256Hex(decodeGitHubText(file.content));
+        if(actualHash!==contract.content_sha256)return response({status:"indeterminate",reconciled:false,detail:"Approval branch exists, but its file content does not match the approved SHA-256. Manual review is required."},200,origin);
+        const pulls=await githubApi(env,"/pulls?state=all&head="+encodeURIComponent("GHxXxST:"+branchName)+"&base=main");
+        const matching=(Array.isArray(pulls)?pulls:[]).find(p=>p.head?.ref===branchName&&p.base?.ref==="main");
+        if(!matching)return response({status:"indeterminate",reconciled:false,partial:true,branch:branchName,file_sha:file.sha,detail:"The approved file content is present on the isolated branch, but no matching pull request was found. No PR was created automatically; review the branch and open a PR manually."},200,origin);
+        await env.DB.prepare("UPDATE ghxst_agent_approvals SET status='reconciled' WHERE id=?1 AND status='indeterminate'").bind(id).run();
+        return response({status:"reconciled",reconciled:true,branch:branchName,file_sha:file.sha,pull_request:matching.html_url,pull_request_state:matching.state,merged:Boolean(matching.merged),detail:"GitHub confirms the approved file content and matching pull request. No merge or deployment was performed."},200,origin);
+      }
+      if(plan.tool==="test_dispatch"){
+        if(!workspaceAuthorized(request,env,"test_dispatch"))return response({detail:"Test-dispatch permission key required for reconciliation."},401,origin);
+        return response({status:"indeterminate",reconciled:false,detail:"This dispatch has no unique correlation identifier in the current workflow. Actions history cannot safely prove which run belongs to this approval. Check GitHub Actions manually; the approval remains locked against replay."},200,origin);
+      }
+      return response({detail:"This approval type does not support automatic reconciliation.",status:row.status},400,origin);
+    }catch(e){return response({detail:"Approval reconciliation failed; the approval remains locked. "+String(e.message||e).slice(0,180),status:"indeterminate"},503,origin)}
   }
   if(url.pathname==="/api/evolve/status"&&request.method==="GET"){
     try{
