@@ -1,4 +1,5 @@
 name: GHXST runtime checks
+run-name: GHXST runtime checks · ${{ inputs.ghxst_approval_id || 'manual' }}
 
 on:
   push:
@@ -6,6 +7,12 @@ on:
   pull_request:
     branches: ["main"]
   workflow_dispatch:
+    inputs:
+      ghxst_approval_id:
+        description: "Approval ID supplied by GHXST; manual runs may omit it"
+        required: false
+        type: string
+        default: "manual"
 
 jobs:
   tests:
