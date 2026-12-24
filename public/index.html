@@ -55,9 +55,19 @@ async function openRepoFile(path){
 }
 async function saveRepoFile(){
  if(!currentFile){$("fileStatus").textContent="Select a file first.";return}
- $("saveFile").disabled=true;$("fileStatus").textContent="Saving and committing…";
- try{const d=await api("/api/workspace/write",{path:currentFile,content:$("fileEditor").value,sha:currentFileSha});currentFileSha=d.sha;$("fileStatus").textContent="✓ Saved · commit "+(d.commit||"created");activity("Saved "+currentFile,"GitHub commit confirmed");}
- catch(e){$("fileStatus").textContent="Save failed: "+e.message}
+ if(!currentFileSha){$("fileStatus").textContent="A current GitHub SHA is required. Reload the file before proposing a change.";return}
+ $("saveFile").disabled=true;$("fileStatus").textContent="Preparing an approval proposal…";
+ try{
+  const content=$("fileEditor").value;
+  const task="Propose a workspace_write action to replace exactly this repository file. Do not execute it. File path: "+currentFile+"\nCurrent GitHub blob SHA: "+currentFileSha+"\nExact proposed file content follows:\n"+content;
+  const d=await api("/api/agent/plan",{task});
+  if(d.tool!=="workspace_write"||!d.approval_id)throw Error("The planner did not return a valid write approval proposal. No file was changed.");
+  pendingAgentApproval=d.approval_id;
+  $("agentProposal").textContent="PROPOSED FILE CHANGE\n"+d.summary+"\n\n"+JSON.stringify(d.args,null,2)+"\n\nApproval expires: "+d.expires_at+"\nReview this exact change, then approve it explicitly.";
+  $("agentApprove").classList.remove("hidden");$("agentReject").classList.remove("hidden");
+  $("fileStatus").textContent="Pending approval · no repository change has been made.";
+  activity("Write proposal ready","Waiting for your explicit approval");
+ }catch(e){$("fileStatus").textContent="Proposal failed: "+e.message}
  finally{$("saveFile").disabled=false}
 }
 function setMood(state,label){const a=$('ghxstBeing');if(a)a.dataset.state=state;const l=$('moodLabel');if(l)l.textContent=label}
