@@ -82,7 +82,7 @@ class WorkerApprovalSecurityTests(unittest.TestCase):
 
     def test_file_editor_uses_approval_flow_not_direct_write_route(self):
         start = FRONTEND.index("async function saveRepoFile(){")
-        end = FRONTEND.index("\\nfunction setMood", start)
+        end = FRONTEND.index("\nfunction setMood", start)
         save = FRONTEND[start:end]
         self.assertIn('api("/api/agent/plan"', save)
         self.assertIn('pendingAgentApproval=d.approval_id', save)
