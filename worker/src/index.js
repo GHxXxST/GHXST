@@ -5,7 +5,7 @@ const GH_ALLOWED_FILES = new Set(["README.md", "main.py", "ghxst_tools.py", "req
 function workspaceAuthorized(request, env, permission = "read") {
   const header = permission === "write" ? "X-GHXST-Write-Key" : permission === "test_dispatch" ? "X-GHXST-Test-Key" : "X-GHXST-Read-Key";
   const key = permission === "write" ? env.GHXST_WRITE_KEY : permission === "test_dispatch" ? env.GHXST_TEST_DISPATCH_KEY : (env.GHXST_READ_KEY || env.GHXST_WORKSPACE_KEY);
-  const supplied = request.headers.get(header) || (permission === "read" ? request.headers.get("Authorization")?.replace(/^Bearer\\s+/i, "") : "");
+  const supplied = request.headers.get(header) || (permission === "read" ? request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") : "");
   return Boolean(key) && supplied === key;
 }
 function safeRepoPath(path) {
