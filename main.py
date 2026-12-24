@@ -162,10 +162,10 @@ def tools_recent_actions():
 
 @app.post("/api/tools/tests/run")
 def tools_run_tests():
-    try:
-        return ghxst_tools.dispatch_runtime_tests()
-    except ghxst_tools.WorkspaceError as exc:
-        raise HTTPException(503, str(exc)) from exc
+    raise HTTPException(
+        403,
+        "Direct test dispatch is disabled. Create and explicitly approve a test_dispatch action through the Cloudflare Worker agent workflow.",
+    )
 
 
 @app.post("/api/chat")
@@ -196,11 +196,6 @@ def chat(body: Body):
                 prompt_parts.append(ghxst_tools.audit_context())
             except ghxst_tools.WorkspaceError as exc:
                 prompt_parts.append("Workspace inspection attempted but unavailable: " + str(exc))
-        if re.search(r"\b(run|execute|start|trigger)\b.*\b(tests?|test suite|regression)\b", message, re.I):
-            try:
-                prompt_parts.append("TEST DISPATCH RESULT: " + str(ghxst_tools.dispatch_runtime_tests()))
-            except ghxst_tools.WorkspaceError as exc:
-                prompt_parts.append("TEST DISPATCH NOT COMPLETED: " + str(exc))
         prompt_parts.append("Conversation:")
         prompt_parts.extend(
             f"{'User' if row['role'] == 'user' else 'GHXST'}: {row['content']}"
