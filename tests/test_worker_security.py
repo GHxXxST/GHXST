@@ -3,6 +3,7 @@ import unittest
 
 
 WORKER = (Path(__file__).resolve().parents[1] / "worker" / "src" / "index.js").read_text(encoding="utf-8")
+FRONTEND = (Path(__file__).resolve().parents[1] / "public" / "index.html").read_text(encoding="utf-8")
 
 
 def route_block(start_marker, end_marker):
@@ -73,6 +74,19 @@ class WorkerApprovalSecurityTests(unittest.TestCase):
         )
         self.assertIn("status='invalid' WHERE id=?1 AND status='in_progress'", route)
         self.assertIn('Approval contract expiry does not match', route)
+
+
+    def test_bearer_read_key_parsing_uses_whitespace_match(self):
+        self.assertIn('replace(/^Bearer\\\\s+/i, "")', WORKER)
+        self.assertNotIn('replace(/^Bearer\\\\\\\\s+/i, "")', WORKER)
+
+    def test_file_editor_uses_approval_flow_not_direct_write_route(self):
+        start = FRONTEND.index("async function saveRepoFile(){")
+        end = FRONTEND.index("\\nfunction setMood", start)
+        save = FRONTEND[start:end]
+        self.assertIn('api("/api/agent/plan"', save)
+        self.assertIn('pendingAgentApproval=d.approval_id', save)
+        self.assertNotIn('api("/api/workspace/write"', save)
 
 if __name__ == "__main__":
     unittest.main()
