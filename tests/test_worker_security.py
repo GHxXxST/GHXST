@@ -7,6 +7,7 @@ import unittest
 
 WORKER = (Path(__file__).resolve().parents[1] / "worker" / "src" / "index.js").read_text(encoding="utf-8")
 FRONTEND = (Path(__file__).resolve().parents[1] / "public" / "index.html").read_text(encoding="utf-8")
+WORKFLOW = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "runtime-checks.yml").read_text(encoding="utf-8")
 
 
 def route_block(start_marker, end_marker):
@@ -136,6 +137,12 @@ class WorkerApprovalSecurityTests(unittest.TestCase):
         self.assertIn('run_id:run.id', dispatch)
         self.assertIn('ghxst_approval_id:id', WORKER)
         self.assertIn("SET status='reconciled' WHERE id=?1 AND status IN ('indeterminate','in_progress')", dispatch)
+
+    def test_runtime_workflow_exposes_approval_id_in_run_title(self):
+        self.assertIn("ghxst_approval_id:", WORKFLOW)
+        self.assertIn("run-name: GHXST runtime checks", WORKFLOW)
+        self.assertIn("inputs.ghxst_approval_id", WORKFLOW)
+        self.assertIn("inputs:{ghxst_approval_id:id}", WORKER)
 
     def test_atomic_claim_allows_only_one_concurrent_winner(self):
         with tempfile.NamedTemporaryFile(suffix=".sqlite3") as db_file:
