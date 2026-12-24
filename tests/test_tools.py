@@ -43,7 +43,7 @@ class WorkspaceToolTests(unittest.TestCase):
         secret = "ghp-never-return-this"
         with patch.dict(os.environ, {"GHXST_GITHUB_TOKEN": secret}):
             result = ghxst_tools.manifest()
-        self.assertTrue(result["test_dispatch_configured"])
+        self.assertNotIn("test_dispatch_configured", result)
         self.assertNotIn(secret, repr(result))
 
     def test_fastapi_bridge_does_not_expose_test_dispatch(self):
