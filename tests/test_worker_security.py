@@ -101,6 +101,31 @@ class WorkerApprovalSecurityTests(unittest.TestCase):
         self.assertIn("d.args?.content!==content", save)
         self.assertLess(save.index("d.args?.content!==content"), save.index("pendingAgentApproval=d.approval_id"))
 
+    def test_indeterminate_write_reconciliation_is_read_only_and_content_bound(self):
+        route = route_block(
+            'if(url.pathname==="/api/agent/reconcile"&&request.method==="POST"){',
+            'if(url.pathname==="/api/evolve/status"&&request.method==="GET"){',
+        )
+        self.assertIn('row.status!=="indeterminate"', route)
+        self.assertIn('workspaceAuthorized(request,env,"write")', route)
+        self.assertIn('contract.content_sha256', route)
+        self.assertIn('actualHash!==contract.content_sha256', route)
+        self.assertIn('/pulls?state=all&head=', route)
+        self.assertIn("status='reconciled' WHERE id=?1 AND status='indeterminate'", route)
+        self.assertNotIn('method:"POST"', route)
+        self.assertNotIn('method:"PUT"', route)
+
+    def test_test_dispatch_reconciliation_never_guesses_a_matching_run(self):
+        route = route_block(
+            'if(url.pathname==="/api/agent/reconcile"&&request.method==="POST"){',
+            'if(url.pathname==="/api/evolve/status"&&request.method==="GET"){',
+        )
+        dispatch = route[route.index('if(plan.tool==="test_dispatch")'):]
+        self.assertIn('workspaceAuthorized(request,env,"test_dispatch")', dispatch)
+        self.assertIn('no unique correlation identifier', dispatch)
+        self.assertNotIn('/actions/workflows/', dispatch)
+        self.assertNotIn("SET status='reconciled'", dispatch)
+
     def test_atomic_claim_allows_only_one_concurrent_winner(self):
         with tempfile.NamedTemporaryFile(suffix=".sqlite3") as db_file:
             setup = sqlite3.connect(db_file.name)
