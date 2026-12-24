@@ -138,6 +138,13 @@ class WorkerApprovalSecurityTests(unittest.TestCase):
         self.assertIn('ghxst_approval_id:id', WORKER)
         self.assertIn("SET status='reconciled' WHERE id=?1 AND status IN ('indeterminate','in_progress')", dispatch)
 
+    def test_frontend_exposes_reconciliation_after_execution_failure(self):
+        self.assertIn('id="agentReconcile"', FRONTEND)
+        self.assertIn("api('/api/agent/reconcile'", FRONTEND)
+        self.assertIn("$('agentReconcile').classList.remove('hidden')", FRONTEND)
+        self.assertIn("if(d.reconciled)", FRONTEND)
+        self.assertIn("pendingAgentApproval", FRONTEND)
+
     def test_runtime_workflow_exposes_approval_id_in_run_title(self):
         self.assertIn("ghxst_approval_id:", WORKFLOW)
         self.assertIn("run-name: GHXST runtime checks", WORKFLOW)
