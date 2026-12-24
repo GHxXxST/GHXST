@@ -22,13 +22,13 @@ jobs:
       - name: Set up Node.js for Cloudflare Worker integration tests
         uses: actions/setup-node@v4
         with:
-          node-version: "22.12.0"
+          node-version: "22.19.0"
       - name: Install pinned Workers test dependencies
         working-directory: worker
         run: npm install --no-save --no-package-lock --no-audit --no-fund vitest@5.1.2 @cloudflare/vitest-plugin@1.13.2
       - name: Run Worker against local D1
         working-directory: worker
-        run: npx vitest run --config vitest.config.js
+        run: npx vitest run --config vitest.config.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
