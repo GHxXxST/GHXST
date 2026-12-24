@@ -127,3 +127,25 @@ The Cloudflare Worker also exposes read-only inspection endpoints under `/api/to
 - `POST /api/tools/tests/run` — requires the existing workspace access key and GitHub token; dispatches the runtime test workflow on `main`.
 
 Repository writes remain behind the existing agent proposal and explicit approval flow. Public read-only inspection does not grant write access or expose secret values. The Worker still cannot inspect its own deployed bundle or model weights; it inspects the repository source that is available on GitHub.
+
+## Approval security (current hardening branch)
+
+The Cloudflare Worker uses D1 as the authoritative approval ledger for agent actions. Approval execution is claimed with a conditional SQL update from `pending` to `in_progress`; only the request that changes one row may continue. Write approvals bind the repository, target branch, file path, original blob SHA, proposed-content SHA-256, operation type, approval ID, and expiry. A changed file invalidates the approval. Ambiguous external-operation failures are locked as `indeterminate` to prevent unsafe replay and require reconciliation against GitHub.
+
+Direct `POST /api/workspace/write` and `POST /api/tools/tests/run` are disabled. Repository writes and test dispatch must be proposed through `POST /api/agent/plan` and separately approved through `POST /api/agent/execute`. Chat text alone cannot dispatch tests.
+
+### Worker permission secrets
+
+Configure these as Cloudflare Worker secrets (not GitHub repository files or browser source):
+
+- `GHXST_READ_KEY` — repository listing and file-reading permissions.
+- `GHXST_WRITE_KEY` — approval-proposal and execution permission for repository writes.
+- `GHXST_TEST_DISPATCH_KEY` — approval-proposal and execution permission for GitHub Actions test dispatch.
+- `GHXST_GITHUB_TOKEN` — GitHub API credential with only the repository contents and Actions permissions required by the enabled operations.
+- `GHXST_WORKSPACE_KEY` — legacy read-only key accepted for compatibility; it does not grant write or test-dispatch permission.
+
+The browser's **Connect repository** action accepts the read, write, and test-dispatch keys separately. Leave elevated keys unset to keep those operations unavailable. Keys are held in the current browser session and are not persisted in local storage.
+
+The FastAPI `/api/tools/tests/run` endpoint is disabled. The FastAPI GitHub bridge is read-only. Worker approval state is stored in D1; SQLite is not consulted for Worker approval authorization.
+
+These controls are source-level behavior until this branch is merged and deployed. GitHub Actions checks on a pull request do not prove Cloudflare production is running the branch.
