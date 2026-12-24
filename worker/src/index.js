@@ -380,8 +380,8 @@ export default {
           result={proposed:true,path,branch:branchName,commit:saved.commit?.sha,sha:saved.content?.sha,file_url:saved.content?.html_url,pull_request:pr.html_url,number:pr.number};
         }else if(plan.tool==="test_dispatch"){
           if(contract.approval_id!==id||contract.repo!==GH_REPO||contract.branch!=="main"||contract.workflow!=="runtime-checks.yml"||contract.op_type!=="TEST_DISPATCH"||a.workflow!=="runtime-checks.yml"||a.ref!=="main")throw new Error("Test-dispatch approval contract is invalid.");
-          await githubApi(env,"/actions/workflows/runtime-checks.yml/dispatches",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ref:"main"})});
-          result={accepted:true,workflow:"runtime-checks.yml",branch:"main",message:"GitHub accepted the test workflow dispatch. Check recent Actions runs for the result."};
+          await githubApi(env,"/actions/workflows/runtime-checks.yml/dispatches",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ref:"main",inputs:{ghxst_approval_id:id}})});
+          result={accepted:true,workflow:"runtime-checks.yml",branch:"main",approval_id:id,message:"GitHub accepted the uniquely tagged test workflow dispatch. Reconciliation can match its Actions run."};
         }else throw new Error("Unsupported action.");
         await env.DB.prepare("UPDATE ghxst_agent_approvals SET status='executed' WHERE id=?1 AND status='in_progress'").bind(id).run();
         return response({status:"executed",tool:plan.tool,result},200,origin);
@@ -421,7 +421,13 @@ export default {
       }
       if(plan.tool==="test_dispatch"){
         if(!workspaceAuthorized(request,env,"test_dispatch"))return response({detail:"Test-dispatch permission key required for reconciliation."},401,origin);
-        return response({status:"indeterminate",reconciled:false,detail:"This dispatch has no unique correlation identifier in the current workflow. Actions history cannot safely prove which run belongs to this approval. Check GitHub Actions manually; the approval remains locked against replay."},200,origin);
+        if(contract.approval_id!==id||contract.repo!==GH_REPO||contract.workflow!=="runtime-checks.yml"||contract.op_type!=="TEST_DISPATCH")throw new Error("Stored test-dispatch approval contract is invalid.");
+        const actions=await githubApi(env,"/actions/workflows/runtime-checks.yml/runs?branch=main&event=workflow_dispatch&per_page=100");
+        const matching=(actions.workflow_runs||[]).filter(run=>run.head_branch==="main"&&run.display_title==="GHXST runtime checks · "+id);
+        if(matching.length!==1)return response({status:"indeterminate",reconciled:false,match_count:matching.length,detail:matching.length?"Multiple Actions runs claim this approval ID; manual review is required.":"No uniquely tagged Actions run is visible yet. Retry reconciliation later; the approval remains locked against replay."},200,origin);
+        const run=matching[0];
+        await env.DB.prepare("UPDATE ghxst_agent_approvals SET status='reconciled' WHERE id=?1 AND status IN ('indeterminate','in_progress')").bind(id).run();
+        return response({status:"reconciled",reconciled:true,workflow:"runtime-checks.yml",run_id:run.id,run_status:run.status,run_conclusion:run.conclusion,run_url:run.html_url,detail:"The Actions run is uniquely matched to this approval. This confirms dispatch correlation, not successful test completion."},200,origin);
       }
       return response({detail:"This approval type does not support automatic reconciliation.",status:row.status},400,origin);
     }catch(e){return response({detail:"Approval reconciliation failed; the approval remains locked. "+String(e.message||e).slice(0,180),status:"indeterminate"},503,origin)}
