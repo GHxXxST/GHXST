@@ -56,7 +56,7 @@ async function openRepoFile(path){
 async function saveRepoFile(){
  if(!currentFile){$("fileStatus").textContent="Select a file first.";return}
  if(!currentFileSha){$("fileStatus").textContent="A current GitHub SHA is required. Reload the file before proposing a change.";return}
- $("saveFile").disabled=true;$("fileStatus").textContent="Preparing an approval proposal…";
+ $("saveFile").disabled=true;$("agentReconcile").classList.add("hidden");$("fileStatus").textContent="Preparing an approval proposal…";
  try{
   const content=$("fileEditor").value;
   const task="Propose a workspace_write action to replace exactly this repository file. Do not execute it. File path: "+currentFile+"\nCurrent GitHub blob SHA: "+currentFileSha+"\nExact proposed file content follows:\n"+content;
