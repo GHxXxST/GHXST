@@ -167,7 +167,7 @@ export default {
         ["GET","/api/knowledge","Saved knowledge retrieval"],
         ["GET","/api/workspace/tree","Repository listing (workspace authorization required)"],
         ["GET","/api/workspace/file","Repository file reading (workspace authorization required)"],
-        ["POST","/api/workspace/write","Direct workspace commit (workspace authorization required)"],
+        ["POST","/api/workspace/write","Disabled: direct writes require the agent approval workflow"],
         ["POST","/api/agent/plan","Structured tool planning and approval creation"],
         ["POST","/api/agent/execute","Execute a previously approved action"],
         ["GET","/api/evolve/status","Learning goals and experiment history"],
@@ -201,10 +201,10 @@ export default {
         {name:"workspace_tree",method:"GET",path:"/api/tools/workspace/tree",read_only:true},
         {name:"workspace_file",method:"GET",path:"/api/tools/workspace/file",read_only:true},
         {name:"recent_actions",method:"GET",path:"/api/tools/actions/recent",read_only:true},
-        {name:"dispatch_runtime_tests",method:"POST",path:"/api/tools/tests/run",requires_workspace_key:true}
+        {name:"propose_test_dispatch",method:"POST",path:"/api/agent/plan",requires_workspace_key:true,explicit_approval:true}
       ],
       repository_write:"Existing agent proposal flow only; requires workspace key and explicit approval",
-      test_dispatch_configured:Boolean(env.GHXST_GITHUB_TOKEN&&env.GHXST_WORKSPACE_KEY),
+      test_dispatch_requires_approval:true,
       local_shell:false,
       arbitrary_filesystem:false,
       model_weights_editable:false
