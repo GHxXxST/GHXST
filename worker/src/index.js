@@ -321,6 +321,7 @@ export default {
         return response({detail:"Approval is missing, already claimed, or already used.",status:current?.status||"unavailable"},409,origin);
       }
       const plan=JSON.parse(claimed.action_json),a=plan.args||{},contract=plan.approval||{};
+      if(["workspace_write","test_dispatch"].includes(plan.tool)&&contract.expires_at!==claimed.expires_at)throw new Error("Approval expiry does not match the persisted approval record.");
       let result;
       try{
         if(plan.tool==="answer")result={text:String(a.text||"")};
