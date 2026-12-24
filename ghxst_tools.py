@@ -158,22 +158,6 @@ def recent_actions():
     return {"repository": repository(), "runs": runs}
 
 
-def dispatch_runtime_tests():
-    if not os.getenv("GHXST_GITHUB_TOKEN", "").strip():
-        raise WorkspaceError(
-            "Test dispatch is not configured. Add GHXST_GITHUB_TOKEN as a server-side secret "
-            "with Actions write permission; never paste it into chat."
-        )
-    workflow = "/actions/workflows/runtime-checks.yml/dispatches"
-    github_json(workflow, method="POST", payload={"ref": branch()})
-    return {
-        "accepted": True,
-        "workflow": "runtime-checks.yml",
-        "branch": branch(),
-        "message": "GitHub accepted the workflow dispatch. Check recent Actions runs for the result.",
-    }
-
-
 def manifest():
     return {
         "repository": repository(),
@@ -181,18 +165,16 @@ def manifest():
         "provider": "GitHub REST API",
         "read_access": "public repository; no token required",
         "write_access": "disabled in this bridge; no repository writes are exposed",
-        "test_dispatch_configured": bool(os.getenv("GHXST_GITHUB_TOKEN", "").strip()),
         "tools": [
             {"name": "workspace_tree", "method": "GET", "path": "/api/tools/workspace/tree", "read_only": True},
             {"name": "workspace_file", "method": "GET", "path": "/api/tools/workspace/file", "read_only": True},
             {"name": "recent_actions", "method": "GET", "path": "/api/tools/actions/recent", "read_only": True},
-            {"name": "dispatch_runtime_tests", "method": "POST", "path": "/api/tools/tests/run", "read_only": False, "requires_server_token": True},
         ],
         "safety": [
             "Repository reads are restricted to an explicit allowlist.",
             "No secrets, environment files, GitHub secrets, or token values are returned.",
             "This bridge cannot write repository files or deploy production code.",
-            "Test dispatch runs the configured workflow on the selected branch.",
+            "Test dispatch is not exposed by this FastAPI bridge; use the Cloudflare Worker D1-backed agent approval workflow.",
         ],
         "checked_at": time.time(),
     }

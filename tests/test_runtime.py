@@ -69,5 +69,17 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("conversation_id", columns)
 
 
+    def test_chat_does_not_dispatch_tests_from_message_text(self):
+        with patch.object(main.ghxst_tools, "dispatch_runtime_tests", create=True) as dispatch:
+            with patch.object(main.ghxst_tools, "audit_context", return_value="verified test context"):
+                with patch.object(main, "generate", return_value="I can prepare a test proposal."):
+                    main.chat(main.Body(message="run tests", conversation_id="no-dispatch"))
+            dispatch.assert_not_called()
+
+    def test_direct_fastapi_test_dispatch_is_disabled(self):
+        with self.assertRaises(main.HTTPException) as error:
+            main.tools_run_tests()
+        self.assertEqual(error.exception.status_code, 403)
+
 if __name__ == "__main__":
     unittest.main()

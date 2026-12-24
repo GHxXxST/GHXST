@@ -105,11 +105,11 @@ The self-hosted FastAPI runtime includes a restricted GitHub workspace bridge so
 - `GET /api/tools/workspace/tree` — reads the allowlisted repository tree.
 - `GET /api/tools/workspace/file?path=README.md` — reads an allowlisted UTF-8 project file.
 - `GET /api/tools/actions/recent` — reads recent GitHub Actions results.
-- `POST /api/tools/tests/run` — dispatches the runtime test workflow on the configured branch.
+- `POST /api/tools/tests/run` — disabled; test dispatch must use the approved agent workflow.
 
 Chat requests mentioning a source audit, repository inspection, project files, architecture, dependencies, or tests automatically retrieve live GitHub evidence and add it to the model context. The evidence includes source blob SHAs so GHXST can distinguish current repository content from guesses.
 
-Repository reads work for this public repository without a token. Test dispatch requires an optional server-side `GHXST_GITHUB_TOKEN` with Actions write permission. Configure it only in the hosting provider's secret/environment settings; never put it in chat, source code, or frontend JavaScript. Without that token, GHXST can inspect the repository and report recent CI runs but cannot trigger a new run.
+Repository reads are restricted to the configured allowlist and require the read permission key on the authenticated workspace endpoints. Test dispatch is not available through a direct endpoint. When enabled, it must be proposed through `POST /api/agent/plan` and separately approved through `POST /api/agent/execute`; the Worker also requires the dedicated test-dispatch key and a server-side GitHub token with narrowly scoped Actions permission.
 
 The bridge is deliberately read-only for repository contents. It does not expose shell execution, secrets, arbitrary filesystem paths, repository writes, merges, or production deployments. File access is restricted to `README.md`, `main.py`, `requirements.txt`, `Dockerfile`, `render.yaml`, and the `.github/workflows`, `public`, `worker/src`, and `tests` directories. File reads are limited to 500 KB; automatic chat audit context is limited to 15 KB. The bridge source itself is readable at `ghxst_tools.py`.
 
@@ -124,6 +124,28 @@ The Cloudflare Worker also exposes read-only inspection endpoints under `/api/to
 - `GET /api/tools/workspace/tree`
 - `GET /api/tools/workspace/file?path=worker/src/index.js`
 - `GET /api/tools/actions/recent`
-- `POST /api/tools/tests/run` — requires the existing workspace access key and GitHub token; dispatches the runtime test workflow on `main`.
+- `POST /api/tools/tests/run` — intentionally disabled; use the approved agent proposal and execution endpoints for test dispatch.
 
-Repository writes remain behind the existing agent proposal and explicit approval flow. Public read-only inspection does not grant write access or expose secret values. The Worker still cannot inspect its own deployed bundle or model weights; it inspects the repository source that is available on GitHub.
+Repository writes and test dispatch remain behind the agent proposal and explicit approval flow, with separate read, write, and test-dispatch permission keys. Public read-only inspection does not grant write access or expose secret values. The Worker still cannot inspect its own deployed bundle or model weights; it inspects the repository source that is available on GitHub.
+
+## Approval security (current hardening branch)
+
+The Cloudflare Worker uses D1 as the authoritative approval ledger for agent actions. Approval execution is claimed with a conditional SQL update from `pending` to `in_progress`; only the request that changes one row may continue. Write approvals bind the repository, target branch, file path, original blob SHA, proposed-content SHA-256, operation type, approval ID, and expiry. A changed file invalidates the approval. Ambiguous external-operation failures are locked as `indeterminate` to prevent unsafe replay. `POST /api/agent/reconcile` verifies write approvals against the deterministic isolated branch, exact approved file-content SHA-256, and matching pull request; it marks a write `reconciled` only when all are confirmed. Execution claims record `claimed_at`, allowing reconciliation of a Worker crash that left an approval `in_progress` for at least two minutes. If a branch exists without a matching PR, it reports a partial result and leaves the approval locked. Test dispatches now pass the approval ID as a `workflow_dispatch` input, and the workflow run name carries that ID; reconciliation marks the dispatch reconciled only when exactly one matching Actions run is found. This confirms run correlation, not successful test completion. Reconciliation never retries writes, creates PRs, dispatches workflows, merges, or deploys.
+
+Direct `POST /api/workspace/write` and `POST /api/tools/tests/run` are disabled. Repository writes and test dispatch must be proposed through `POST /api/agent/plan` and separately approved through `POST /api/agent/execute`. Chat text alone cannot dispatch tests.
+
+### Worker permission secrets
+
+Configure these as Cloudflare Worker secrets (not GitHub repository files or browser source):
+
+- `GHXST_READ_KEY` — repository listing and file-reading permissions.
+- `GHXST_WRITE_KEY` — approval-proposal and execution permission for repository writes.
+- `GHXST_TEST_DISPATCH_KEY` — approval-proposal and execution permission for GitHub Actions test dispatch.
+- `GHXST_GITHUB_TOKEN` — GitHub API credential with only the repository contents, pull-request read, and Actions permissions required by the enabled operations.
+- `GHXST_WORKSPACE_KEY` — legacy read-only key accepted for compatibility; it does not grant write or test-dispatch permission.
+
+The browser's **Connect repository** action accepts the read, write, and test-dispatch keys separately. Leave elevated keys unset to keep those operations unavailable. Keys are held in the current browser session and are not persisted in local storage. The file editor additionally verifies that the planner's proposed path, base SHA, and complete content exactly match the visible editor before exposing the approval button.
+
+The FastAPI `/api/tools/tests/run` endpoint is disabled. The FastAPI GitHub bridge is read-only. Worker approval state is stored in D1; SQLite is not consulted for Worker approval authorization.
+
+These controls are source-level behavior until this branch is merged and deployed. GitHub Actions checks on a pull request do not prove Cloudflare production is running the branch.

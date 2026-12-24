@@ -26,12 +26,12 @@
 <section id="studioView" class="view"><h2>Creative Studio</h2><p>Generate original images with the connected free-tier image model.</p><div class="card"><textarea id="creativePrompt" class="field" rows="4" placeholder="Describe the image you want to create…"></textarea><div id="creativeNotice" class="traceText" style="margin:9px 0"></div><button class="action primary" id="generateImage">Generate image</button><button class="action" id="copyPrompt" style="margin-left:6px">Copy prompt</button><div id="creativeStatus" class="traceText" style="margin-top:10px"></div><img id="generatedImage" class="hidden" alt="Generated image"><a id="downloadGenerated" class="hidden" download="ghxst-image.png">Save image</a></div></section>
 <section id="testsView" class="view"><h2>Test Center</h2><p>Run checks against the live GHXST app from inside GHXST. Diagnostics do not consume model inference; the full self-test sends one small test prompt.</p><div class="card"><h3>SYSTEM SELF-INSPECTION</h3><div class="traceText">Inspect model, runtime, API inventory, database tables, integrations, source revision, and whether the repository changed since the last check.</div><button class="action primary" id="inspectSystem" style="margin-top:12px">Inspect system & detect changes</button><div id="selfReport" class="self-report traceText" style="margin-top:12px">No system inspection has run yet.</div></div><div class="panelgrid"><div class="card"><h3>APP HEALTH</h3><div class="traceText">Worker connectivity, API responses, knowledge service, Evolve service, image service, and core chat interface.</div><button class="action primary" id="runDiagnostics" style="margin-top:12px">Run diagnostics</button></div><div class="card"><h3>FULL SELF-TEST</h3><div class="traceText">Runs diagnostics plus a real chat inference and verifies that GHXST returns a usable response.</div><button class="action primary" id="runFullTest" style="margin-top:12px">Run full self-test</button></div></div><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h3 style="margin:0">TEST RESULTS</h3><span class="tiny" id="testSummary">Not run yet</span></div><div id="testResults" class="test-results" style="margin-top:12px"><div class="traceText">No tests have run in this session.</div></div><div class="tiny" id="testTimestamp" style="margin-top:12px"></div></div></section></main>
 <section id="evolvePanel" class="hidden"><div><b>GHXST EVOLVE / LEARNING EXPERIMENTS</b><button class="action" id="evolveClose">Close</button></div><p class="tiny">Create a goal, run a draft → critique → revision cycle, and save the lesson to knowledge.</p><textarea id="evolveGoal" class="field" rows="3" placeholder="What should GHXST learn, explore, build, or improve?" style="margin:8px 0"></textarea><button class="action primary" id="evolveCreate" style="width:100%">Create learning goal</button><div id="evolveResult" class="traceText" style="margin-top:12px"></div><button class="action" id="evolveRefresh" style="width:100%;margin-top:10px">Refresh progress</button><div id="evolveProgress" style="margin-top:12px"></div></section>
-<section id="agentPanel" class="hidden"><div><b>GHXST AGENT / APPROVALS</b><button class="action" id="agentClose">Close</button></div><p class="tiny">Inspect GHXST source, propose a focused improvement, then review and approve a pull request. Production stays unchanged until the PR is merged.</p><div style="display:flex;gap:7px;margin:10px 0"><button class="action" id="selfImproveFrontend">Inspect frontend</button><button class="action" id="selfImproveWorker">Inspect worker</button></div><textarea id="agentTask" class="field" rows="4" placeholder="What should GHXST plan?"></textarea><button class="action primary" id="agentPlan" style="width:100%;margin-top:8px">Plan task</button><div id="agentProposal" class="traceText" style="margin-top:12px">No pending proposal.</div><button class="action primary hidden" id="agentApprove" style="width:100%;margin-top:10px">Approve and execute</button><button class="action hidden" id="agentReject" style="width:100%;margin-top:7px">Reject proposal</button></section>
+<section id="agentPanel" class="hidden"><div><b>GHXST AGENT / APPROVALS</b><button class="action" id="agentClose">Close</button></div><p class="tiny">Inspect GHXST source, propose a focused improvement, then review and approve a pull request. Production stays unchanged until the PR is merged.</p><div style="display:flex;gap:7px;margin:10px 0"><button class="action" id="selfImproveFrontend">Inspect frontend</button><button class="action" id="selfImproveWorker">Inspect worker</button></div><textarea id="agentTask" class="field" rows="4" placeholder="What should GHXST plan?"></textarea><button class="action primary" id="agentPlan" style="width:100%;margin-top:8px">Plan task</button><div id="agentProposal" class="traceText" style="margin-top:12px">No pending proposal.</div><button class="action primary hidden" id="agentApprove" style="width:100%;margin-top:10px">Approve and execute</button><button class="action hidden" id="agentReject" style="width:100%;margin-top:7px">Reject proposal</button><button class="action hidden" id="agentReconcile" style="width:100%;margin-top:7px">Reconcile interrupted action</button></section>
 <div class="utility-hidden"><i id="sideLed" class="led"></i><span id="sideState">Connecting</span><span id="sideModel"></span><span id="modelMini"></span><span id="messageMini"></span><span id="insight"></span><span id="activity"></span><span id="activity2"></span><span id="moodLabel"></span><span id="pageTitle"></span><button id="settingsBtn"></button><button id="toggleWorkspace"></button><button id="copyLast"></button><button id="exportChat"></button><button id="micBtn"></button><button id="recordBtn"></button></div>
 </div><script>
 const $=id=>document.getElementById(id),DEFAULT_WORKER='https://ghxst-core.brayden-w-thurman.workers.dev';let base=localStorage.getItem('ghxst-worker')||DEFAULT_WORKER,history=[],attachments=[],lastReply='',recorder=null,recordedChunks=[];
 try{history=JSON.parse(localStorage.getItem('ghxst-history')||'[]');if(!Array.isArray(history))history=[]}catch{history=[]}
-async function api(path,body){const headers={'Content-Type':'application/json'};if(path.startsWith('/api/workspace')||path.startsWith('/api/agent')||path.startsWith('/api/tools')){const key=sessionStorage.getItem('ghxst-workspace-key');if(key)headers.Authorization='Bearer '+key;}const r=await fetch(base.replace(/\/$/,'')+path,body?{method:'POST',headers,body:JSON.stringify(body)}:{headers});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.detail||'HTTP '+r.status);return d}
+async function api(path,body){const headers={'Content-Type':'application/json'};if(path.startsWith('/api/workspace')||path.startsWith('/api/agent')||path.startsWith('/api/tools')){const read=sessionStorage.getItem('ghxst-read-key')||sessionStorage.getItem('ghxst-workspace-key'),write=sessionStorage.getItem('ghxst-write-key'),test=sessionStorage.getItem('ghxst-test-key');if(read){headers.Authorization='Bearer '+read;headers['X-GHXST-Read-Key']=read}if(write)headers['X-GHXST-Write-Key']=write;if(test)headers['X-GHXST-Test-Key']=test;}const r=await fetch(base.replace(/\/$/,'')+path,body?{method:'POST',headers,body:JSON.stringify(body)}:{headers});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.detail||'HTTP '+r.status);return d}
 
 let currentFile=null,currentFileSha=null;
 async function loadRepoFiles(path=""){
@@ -55,9 +55,22 @@ async function openRepoFile(path){
 }
 async function saveRepoFile(){
  if(!currentFile){$("fileStatus").textContent="Select a file first.";return}
- $("saveFile").disabled=true;$("fileStatus").textContent="Saving and committing…";
- try{const d=await api("/api/workspace/write",{path:currentFile,content:$("fileEditor").value,sha:currentFileSha});currentFileSha=d.sha;$("fileStatus").textContent="✓ Saved · commit "+(d.commit||"created");activity("Saved "+currentFile,"GitHub commit confirmed");}
- catch(e){$("fileStatus").textContent="Save failed: "+e.message}
+ if(!currentFileSha){$("fileStatus").textContent="A current GitHub SHA is required. Reload the file before proposing a change.";return}
+ $("saveFile").disabled=true;$("agentReconcile").classList.add("hidden");$("fileStatus").textContent="Preparing an approval proposal…";
+ try{
+  const content=$("fileEditor").value;
+  const task="Propose a workspace_write action to replace exactly this repository file. Do not execute it. File path: "+currentFile+"\nCurrent GitHub blob SHA: "+currentFileSha+"\nExact proposed file content follows:\n"+content;
+  const d=await api("/api/agent/plan",{task});
+  if(d.tool!=="workspace_write"||!d.approval_id)throw Error("The planner did not return a valid write approval proposal. No file was changed.");
+  if(d.args?.path!==currentFile||d.args?.sha!==currentFileSha||d.args?.content!==content){
+   throw Error("The proposed path, base SHA, or content differs from the editor. Nothing was approved or changed. Retry or use the Agent panel to inspect the proposal.");
+  }
+  pendingAgentApproval=d.approval_id;
+  $("agentProposal").textContent="PROPOSED FILE CHANGE\n"+d.summary+"\n\n"+JSON.stringify(d.args,null,2)+"\n\nApproval expires: "+d.expires_at+"\nReview this exact change, then approve it explicitly.";
+  $("agentApprove").classList.remove("hidden");$("agentReject").classList.remove("hidden");
+  $("fileStatus").textContent="Pending approval · no repository change has been made.";
+  activity("Write proposal ready","Waiting for your explicit approval");
+ }catch(e){$("fileStatus").textContent="Proposal failed: "+e.message}
  finally{$("saveFile").disabled=false}
 }
 function setMood(state,label){const a=$('ghxstBeing');if(a)a.dataset.state=state;const l=$('moodLabel');if(l)l.textContent=label}
@@ -190,10 +203,10 @@ async function startSelfImprovement(path){
 $('selfImproveFrontend').onclick=()=>startSelfImprovement('public/index.html');
 $('selfImproveWorker').onclick=()=>startSelfImprovement('worker/src/index.js');
 
-$('agentReject').onclick=()=>{pendingAgentApproval=null;$('agentProposal').textContent='Proposal rejected. No action was executed.';$('agentApprove').classList.add('hidden');$('agentReject').classList.add('hidden')};
+$('agentReject').onclick=()=>{pendingAgentApproval=null;$('agentProposal').textContent='Proposal rejected. No action was executed.';$('agentApprove').classList.add('hidden');$('agentReject').classList.add('hidden');$('agentReconcile').classList.add('hidden')};
 $('agentPlan').onclick=async()=>{
  const task=$('agentTask').value.trim();if(!task)return;
- $('agentPlan').disabled=true;$('agentProposal').textContent='Planning…';pendingAgentApproval=null;
+ $('agentPlan').disabled=true;$('agentProposal').textContent='Planning…';pendingAgentApproval=null;$('agentReconcile').classList.add('hidden');
  try{
   let context='';
   if(currentFile&&currentFileSha)context='Current open file: '+currentFile+'\nCurrent GitHub SHA: '+currentFileSha+'\nCurrent file content:\n'+$('fileEditor').value;
@@ -213,11 +226,22 @@ $('agentApprove').onclick=async()=>{
   $('agentProposal').textContent='EXECUTION CONFIRMED\n'+JSON.stringify(d.result,null,2);
   activity('Agent action executed',d.tool+' completed and recorded');
   if(d.tool==='workspace_write'){$('fileStatus').textContent='Agent committed '+d.result.path+' · '+d.result.commit;currentFileSha=d.result.sha}
-  pendingAgentApproval=null;$('agentApprove').classList.add('hidden');$('agentReject').classList.add('hidden');
- }catch(e){$('agentProposal').textContent='Execution failed: '+e.message;activity('Agent execution failed',e.message)}
+  pendingAgentApproval=null;$('agentApprove').classList.add('hidden');$('agentReject').classList.add('hidden');$('agentReconcile').classList.add('hidden');
+ }catch(e){$('agentProposal').textContent='Execution failed: '+e.message+'\n\nIf the request may have reached GitHub, reconcile its status before retrying.';activity('Agent execution failed',e.message);$('agentReconcile').classList.remove('hidden')}
  finally{$('agentApprove').disabled=false}
 };
 
+$('agentReconcile').onclick=async()=>{
+ if(!pendingAgentApproval)return;
+ $('agentReconcile').disabled=true;
+ try{
+  const d=await api('/api/agent/reconcile',{approval_id:pendingAgentApproval});
+  $('agentProposal').textContent='RECONCILIATION RESULT\n'+JSON.stringify(d,null,2);
+  activity(d.reconciled?'Approval reconciled':'Approval remains locked',d.detail||'Check the reconciliation result before taking further action');
+  if(d.reconciled){pendingAgentApproval=null;$('agentApprove').classList.add('hidden');$('agentReject').classList.add('hidden');$('agentReconcile').classList.add('hidden')}
+ }catch(e){$('agentProposal').textContent='Reconciliation failed: '+e.message+'\nThe approval has not been replayed.';activity('Reconciliation unavailable',e.message)}
+ finally{$('agentReconcile').disabled=false}
+};
 async function inspectSystem(){
  const btn=$('inspectSystem');btn.disabled=true;btn.textContent='Inspecting…';
  $('selfReport').textContent='Reading system manifest and checking the repository revision…';
@@ -287,6 +311,6 @@ $('inspectSystem').onclick=inspectSystem;
 $('runDiagnostics').onclick=()=>runSelfTests(false);
 $('runFullTest').onclick=()=>runSelfTests(true);
 
-render();status();showEmpty();loadRepoFiles();$("connectWorkspace").onclick=()=>{const k=prompt("Paste the GHXST workspace access key you saved in Cloudflare Worker secrets. It stays in this browser session only.");if(k){sessionStorage.setItem("ghxst-workspace-key",k.trim());loadRepoFiles("");}};$("refreshFiles").onclick=()=>loadRepoFiles("");$("saveFile").onclick=saveRepoFile;$("toggleWorkspace").onclick=()=>{const p=document.querySelector('.inspector');p.classList.toggle('open')};
+render();status();showEmpty();loadRepoFiles();$("connectWorkspace").onclick=()=>{const read=prompt("Read-only key (GHXST_READ_KEY). Legacy GHXST_WORKSPACE_KEY is accepted for read-only access.");if(read!==null&&read.trim()){sessionStorage.setItem("ghxst-read-key",read.trim());sessionStorage.setItem("ghxst-workspace-key",read.trim())}const write=prompt("Write-approval execution key (GHXST_WRITE_KEY). Leave blank to keep write actions disabled.");if(write!==null&&write.trim())sessionStorage.setItem("ghxst-write-key",write.trim());const test=prompt("Test-dispatch key (GHXST_TEST_DISPATCH_KEY). Leave blank to keep test dispatch disabled.");if(test!==null&&test.trim())sessionStorage.setItem("ghxst-test-key",test.trim());loadRepoFiles("");};$("refreshFiles").onclick=()=>loadRepoFiles("");$("saveFile").onclick=saveRepoFile;$("toggleWorkspace").onclick=()=>{const p=document.querySelector('.inspector');p.classList.toggle('open')};
 
 </script></body></html>

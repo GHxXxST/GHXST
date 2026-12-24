@@ -43,22 +43,14 @@ class WorkspaceToolTests(unittest.TestCase):
         secret = "ghp-never-return-this"
         with patch.dict(os.environ, {"GHXST_GITHUB_TOKEN": secret}):
             result = ghxst_tools.manifest()
-        self.assertTrue(result["test_dispatch_configured"])
+        self.assertNotIn("test_dispatch_configured", result)
         self.assertNotIn(secret, repr(result))
 
-    def test_test_dispatch_requires_token_and_targets_configured_branch(self):
-        with patch.dict(os.environ, {}, clear=True):
-            with self.assertRaisesRegex(ghxst_tools.WorkspaceError, "GHXST_GITHUB_TOKEN"):
-                ghxst_tools.dispatch_runtime_tests()
-        with patch.dict(os.environ, {"GHXST_GITHUB_TOKEN": "test-token", "GHXST_GITHUB_BRANCH": "main"}):
-            with patch.object(ghxst_tools, "github_json", return_value={}) as call:
-                result = ghxst_tools.dispatch_runtime_tests()
-        self.assertTrue(result["accepted"])
-        call.assert_called_once_with(
-            "/actions/workflows/runtime-checks.yml/dispatches",
-            method="POST",
-            payload={"ref": "main"},
-        )
+    def test_fastapi_bridge_does_not_expose_test_dispatch(self):
+        manifest = ghxst_tools.manifest()
+        names = [tool["name"] for tool in manifest["tools"]]
+        self.assertNotIn("dispatch_runtime_tests", names)
+        self.assertFalse(hasattr(ghxst_tools, "dispatch_runtime_tests"))
 
 
 if __name__ == "__main__":

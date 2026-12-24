@@ -1,4 +1,5 @@
 name: GHXST runtime checks
+run-name: GHXST runtime checks · ${{ inputs.ghxst_approval_id || 'manual' }}
 
 on:
   push:
@@ -6,12 +7,28 @@ on:
   pull_request:
     branches: ["main"]
   workflow_dispatch:
+    inputs:
+      ghxst_approval_id:
+        description: "Approval ID supplied by GHXST; manual runs may omit it"
+        required: false
+        type: string
+        default: "manual"
 
 jobs:
   tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Set up Node.js for Cloudflare Worker integration tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.19.0"
+      - name: Install pinned Workers test dependencies
+        working-directory: worker
+        run: npm install --no-save --no-package-lock --no-audit --no-fund vitest@5.1.2 @cloudflare/vitest-plugin@1.13.2
+      - name: Run Worker against local D1
+        working-directory: worker
+        run: npx vitest run --config vitest.config.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
