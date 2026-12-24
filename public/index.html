@@ -62,6 +62,9 @@ async function saveRepoFile(){
   const task="Propose a workspace_write action to replace exactly this repository file. Do not execute it. File path: "+currentFile+"\nCurrent GitHub blob SHA: "+currentFileSha+"\nExact proposed file content follows:\n"+content;
   const d=await api("/api/agent/plan",{task});
   if(d.tool!=="workspace_write"||!d.approval_id)throw Error("The planner did not return a valid write approval proposal. No file was changed.");
+  if(d.args?.path!==currentFile||d.args?.sha!==currentFileSha||d.args?.content!==content){
+   throw Error("The proposed path, base SHA, or content differs from the editor. Nothing was approved or changed. Retry or use the Agent panel to inspect the proposal.");
+  }
   pendingAgentApproval=d.approval_id;
   $("agentProposal").textContent="PROPOSED FILE CHANGE\n"+d.summary+"\n\n"+JSON.stringify(d.args,null,2)+"\n\nApproval expires: "+d.expires_at+"\nReview this exact change, then approve it explicitly.";
   $("agentApprove").classList.remove("hidden");$("agentReject").classList.remove("hidden");
