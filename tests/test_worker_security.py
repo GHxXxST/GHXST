@@ -38,7 +38,7 @@ class WorkerApprovalSecurityTests(unittest.TestCase):
             'if(url.pathname==="/api/agent/execute"&&request.method==="POST"){',
             'if(url.pathname==="/api/evolve/status"&&request.method==="GET"){',
         )
-        self.assertIn("SET status='in_progress' WHERE id=?1 AND status='pending' AND expires_at>?2 RETURNING action_json", route)
+        self.assertIn("SET status='in_progress', claimed_at=?3 WHERE id=?1 AND status='pending' AND expires_at>?2 RETURNING action_json", route)
         self.assertIn("claimed", route)
         self.assertIn("status='indeterminate'", route)
 
@@ -114,6 +114,16 @@ class WorkerApprovalSecurityTests(unittest.TestCase):
         self.assertIn("status='reconciled' WHERE id=?1 AND status='indeterminate'", route)
         self.assertNotIn('method:"POST"', route)
         self.assertNotIn('method:"PUT"', route)
+
+    def test_reconciliation_can_recover_a_stale_in_progress_claim(self):
+        route = route_block(
+            'if(url.pathname==="/api/agent/reconcile"&&request.method==="POST"){',
+            'if(url.pathname==="/api/evolve/status"&&request.method==="GET"){',
+        )
+        self.assertIn('row.claimed_at&&Date.parse(row.claimed_at)<Date.now()-120000', route)
+        self.assertIn('status IN (\'indeterminate\',\'in_progress\')', route)
+        self.assertIn('SET status=\'in_progress\', claimed_at=?3', WORKER)
+        self.assertIn('ALTER TABLE ghxst_agent_approvals ADD COLUMN claimed_at TEXT', WORKER)
 
     def test_test_dispatch_reconciliation_never_guesses_a_matching_run(self):
         route = route_block(
