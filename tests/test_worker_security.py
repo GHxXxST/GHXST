@@ -42,6 +42,7 @@ class WorkerApprovalSecurityTests(unittest.TestCase):
         self.assertIn('content_sha256:await sha256Hex(plan.args.content)', WORKER)
         self.assertIn('base_sha:plan.args.sha', WORKER)
         self.assertIn('contract.repo!==GH_REPO', WORKER)
+        self.assertIn('contract.expires_at!==claimed.expires_at', WORKER)
         self.assertIn('contract.file_path!==path', WORKER)
         self.assertIn('existing.sha!==contract.base_sha', WORKER)
         self.assertIn('await sha256Hex(content)!==contract.content_sha256', WORKER)
