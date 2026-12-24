@@ -49,6 +49,7 @@ describe("Worker approval ledger on local D1", () => {
   });
 
   it("allows exactly one concurrent execution to claim a single approval", async () => {
+    await env.DB.prepare("ALTER TABLE ghxst_agent_approvals ADD COLUMN claimed_at TEXT").run();
     const id = "d1-race-" + crypto.randomUUID();
     await insertAnswerApproval(id);
 
