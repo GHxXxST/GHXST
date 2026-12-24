@@ -56,7 +56,11 @@ async function ensureApprovalStore(env) {
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS ghxst_agent_approvals (id TEXT PRIMARY KEY, action_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, expires_at TEXT NOT NULL)").run();
   const columns=await env.DB.prepare("PRAGMA table_info(ghxst_agent_approvals)").all();
   if(!(columns.results||[]).some(column=>column.name==="claimed_at")){
-    await env.DB.prepare("ALTER TABLE ghxst_agent_approvals ADD COLUMN claimed_at TEXT").run();
+    try{await env.DB.prepare("ALTER TABLE ghxst_agent_approvals ADD COLUMN claimed_at TEXT").run()}
+    catch(error){
+      const refreshed=await env.DB.prepare("PRAGMA table_info(ghxst_agent_approvals)").all();
+      if(!(refreshed.results||[]).some(column=>column.name==="claimed_at"))throw error;
+    }
   }
 }
 async function workspaceAuditContext(env) {
@@ -182,6 +186,7 @@ export default {
         ["POST","/api/workspace/write","Disabled: direct writes require the agent approval workflow"],
         ["POST","/api/agent/plan","Structured tool planning and approval creation"],
         ["POST","/api/agent/execute","Execute a previously approved action"],
+        ["POST","/api/agent/reconcile","Verify an indeterminate or stale approval without replaying it"],
         ["GET","/api/evolve/status","Learning goals and experiment history"],
         ["POST","/api/evolve/goal","Create a learning goal"],
         ["POST","/api/evolve/run","Run a draft, critique, and revision experiment"],
