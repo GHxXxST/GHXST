@@ -130,7 +130,7 @@ Repository writes and test dispatch remain behind the agent proposal and explici
 
 ## Approval security (current hardening branch)
 
-The Cloudflare Worker uses D1 as the authoritative approval ledger for agent actions. Approval execution is claimed with a conditional SQL update from `pending` to `in_progress`; only the request that changes one row may continue. Write approvals bind the repository, target branch, file path, original blob SHA, proposed-content SHA-256, operation type, approval ID, and expiry. A changed file invalidates the approval. Ambiguous external-operation failures are locked as `indeterminate` to prevent unsafe replay and require reconciliation against GitHub.
+The Cloudflare Worker uses D1 as the authoritative approval ledger for agent actions. Approval execution is claimed with a conditional SQL update from `pending` to `in_progress`; only the request that changes one row may continue. Write approvals bind the repository, target branch, file path, original blob SHA, proposed-content SHA-256, operation type, approval ID, and expiry. A changed file invalidates the approval. Ambiguous external-operation failures are locked as `indeterminate` to prevent unsafe replay. `POST /api/agent/reconcile` verifies write approvals against the deterministic isolated branch, exact approved file-content SHA-256, and matching pull request; it marks a write `reconciled` only when all are confirmed. If a branch exists without a matching PR, it reports a partial result and leaves the approval locked. Test-dispatch approvals remain indeterminate for manual review because the current workflow has no unique approval-to-run correlation ID. Reconciliation never retries writes, creates PRs, dispatches workflows, merges, or deploys.
 
 Direct `POST /api/workspace/write` and `POST /api/tools/tests/run` are disabled. Repository writes and test dispatch must be proposed through `POST /api/agent/plan` and separately approved through `POST /api/agent/execute`. Chat text alone cannot dispatch tests.
 
@@ -141,7 +141,7 @@ Configure these as Cloudflare Worker secrets (not GitHub repository files or bro
 - `GHXST_READ_KEY` — repository listing and file-reading permissions.
 - `GHXST_WRITE_KEY` — approval-proposal and execution permission for repository writes.
 - `GHXST_TEST_DISPATCH_KEY` — approval-proposal and execution permission for GitHub Actions test dispatch.
-- `GHXST_GITHUB_TOKEN` — GitHub API credential with only the repository contents and Actions permissions required by the enabled operations.
+- `GHXST_GITHUB_TOKEN` — GitHub API credential with only the repository contents, pull-request read, and Actions permissions required by the enabled operations.
 - `GHXST_WORKSPACE_KEY` — legacy read-only key accepted for compatibility; it does not grant write or test-dispatch permission.
 
 The browser's **Connect repository** action accepts the read, write, and test-dispatch keys separately. Leave elevated keys unset to keep those operations unavailable. Keys are held in the current browser session and are not persisted in local storage. The file editor additionally verifies that the planner's proposed path, base SHA, and complete content exactly match the visible editor before exposing the approval button.
