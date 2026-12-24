@@ -135,7 +135,7 @@ class WorkerApprovalSecurityTests(unittest.TestCase):
         self.assertIn('display_title==="GHXST runtime checks · "+id', dispatch)
         self.assertIn('run_id:run.id', dispatch)
         self.assertIn('ghxst_approval_id:id', WORKER)
-        self.assertNotIn("SET status='reconciled'", dispatch)
+        self.assertIn("SET status='reconciled' WHERE id=?1 AND status IN ('indeterminate','in_progress')", dispatch)
 
     def test_atomic_claim_allows_only_one_concurrent_winner(self):
         with tempfile.NamedTemporaryFile(suffix=".sqlite3") as db_file:
