@@ -77,12 +77,12 @@ class WorkerApprovalSecurityTests(unittest.TestCase):
 
 
     def test_bearer_read_key_parsing_uses_whitespace_match(self):
-        self.assertIn('replace(/^Bearer\\\\s+/i, "")', WORKER)
-        self.assertNotIn('replace(/^Bearer\\\\\\\\s+/i, "")', WORKER)
+        self.assertIn(r'replace(/^Bearer\s+/i, "")', WORKER)
+        self.assertNotIn(r'replace(/^Bearer\\s+/i, "")', WORKER)
 
     def test_file_editor_uses_approval_flow_not_direct_write_route(self):
         start = FRONTEND.index("async function saveRepoFile(){")
-        end = FRONTEND.index("\nfunction setMood", start)
+        end = FRONTEND.index("function setMood", start)
         save = FRONTEND[start:end]
         self.assertIn('api("/api/agent/plan"', save)
         self.assertIn('pendingAgentApproval=d.approval_id', save)
