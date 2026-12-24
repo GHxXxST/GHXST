@@ -111,7 +111,7 @@ class WorkerApprovalSecurityTests(unittest.TestCase):
         self.assertIn('contract.content_sha256', route)
         self.assertIn('actualHash!==contract.content_sha256', route)
         self.assertIn('/pulls?state=all&head=', route)
-        self.assertIn("status='reconciled' WHERE id=?1 AND status='indeterminate'", route)
+        self.assertIn("status='reconciled' WHERE id=?1 AND status IN ('indeterminate','in_progress')", route)
         self.assertNotIn('method:"POST"', route)
         self.assertNotIn('method:"PUT"', route)
 
