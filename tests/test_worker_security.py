@@ -52,13 +52,27 @@ class WorkerApprovalSecurityTests(unittest.TestCase):
             'if(url.pathname==="/api/agent/execute"&&request.method==="POST"){',
             'if(url.pathname==="/api/evolve/status"&&request.method==="GET"){',
         )
-        self.assertIn('["workspace_write","test_dispatch","workspace_list","workspace_read"].includes(previewTool)&&!workspaceAuthorized(request,env)', route)
+        self.assertIn('executePermission=previewTool==="workspace_write"?"write":previewTool==="test_dispatch"?"test_dispatch":"read"', route)
+        self.assertIn('workspaceAuthorized(request,env,executePermission)', route)
 
     def test_test_dispatch_is_an_approved_agent_action(self):
         self.assertIn('"test_dispatch"', WORKER)
         self.assertIn('op_type:"TEST_DISPATCH"', WORKER)
         self.assertIn('contract.workflow!=="runtime-checks.yml"', WORKER)
 
+    def test_permission_scopes_use_independent_server_secrets(self):
+        self.assertIn('env.GHXST_WRITE_KEY', WORKER)
+        self.assertIn('env.GHXST_TEST_DISPATCH_KEY', WORKER)
+        self.assertIn('env.GHXST_READ_KEY', WORKER)
+        self.assertIn('workspaceAuthorized(request,env,requiredPermission)', WORKER)
+
+    def test_expiry_contract_mismatch_invalidates_claimed_approval(self):
+        route = route_block(
+            'if(url.pathname==="/api/agent/execute"&&request.method==="POST"){',
+            'if(url.pathname==="/api/evolve/status"&&request.method==="GET"){',
+        )
+        self.assertIn("status='invalid' WHERE id=?1 AND status='in_progress'", route)
+        self.assertIn('Approval contract expiry does not match', route)
 
 if __name__ == "__main__":
     unittest.main()
