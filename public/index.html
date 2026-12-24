@@ -227,7 +227,7 @@ $('agentApprove').onclick=async()=>{
   activity('Agent action executed',d.tool+' completed and recorded');
   if(d.tool==='workspace_write'){$('fileStatus').textContent='Agent committed '+d.result.path+' · '+d.result.commit;currentFileSha=d.result.sha}
   pendingAgentApproval=null;$('agentApprove').classList.add('hidden');$('agentReject').classList.add('hidden');$('agentReconcile').classList.add('hidden');
- }catch(e){$('agentProposal').textContent='Execution failed: '+e.message+'\\n\\nIf the request may have reached GitHub, reconcile its status before retrying.';activity('Agent execution failed',e.message);$('agentReconcile').classList.remove('hidden')}
+ }catch(e){$('agentProposal').textContent='Execution failed: '+e.message+'\n\nIf the request may have reached GitHub, reconcile its status before retrying.';activity('Agent execution failed',e.message);$('agentReconcile').classList.remove('hidden')}
  finally{$('agentApprove').disabled=false}
 };
 
@@ -236,10 +236,10 @@ $('agentReconcile').onclick=async()=>{
  $('agentReconcile').disabled=true;
  try{
   const d=await api('/api/agent/reconcile',{approval_id:pendingAgentApproval});
-  $('agentProposal').textContent='RECONCILIATION RESULT\\n'+JSON.stringify(d,null,2);
+  $('agentProposal').textContent='RECONCILIATION RESULT\n'+JSON.stringify(d,null,2);
   activity(d.reconciled?'Approval reconciled':'Approval remains locked',d.detail||'Check the reconciliation result before taking further action');
   if(d.reconciled){pendingAgentApproval=null;$('agentApprove').classList.add('hidden');$('agentReject').classList.add('hidden');$('agentReconcile').classList.add('hidden')}
- }catch(e){$('agentProposal').textContent='Reconciliation failed: '+e.message+'\\nThe approval has not been replayed.';activity('Reconciliation unavailable',e.message)}
+ }catch(e){$('agentProposal').textContent='Reconciliation failed: '+e.message+'\nThe approval has not been replayed.';activity('Reconciliation unavailable',e.message)}
  finally{$('agentReconcile').disabled=false}
 };
 async function inspectSystem(){
