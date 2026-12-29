@@ -198,13 +198,13 @@ $('agentPlan').onclick=async()=>{
  try{
   let context='';
   if(currentFile&&currentFileSha)context='Current open file: '+currentFile+'\\nCurrent GitHub SHA: '+currentFileSha+'\\nCurrent file content:\\n'+$('fileEditor').value;
-  const d=await api('/api/agent/run',{task,context});
-  if(d.status==='executed'){
-   $('agentProposal').textContent='AUTONOMOUS EXECUTION CONFIRMED\\nTool: '+d.tool+'\\n\\n'+d.summary+'\\n\\nRESULT:\\n'+JSON.stringify(d.result,null,2);
-   activity('Autonomous agent action completed',d.tool+' completed and recorded');
+  const d=await api('/api/agent/loop',{task,context});
+  if(d.status==='completed'){
+   $('agentProposal').textContent='AUTONOMOUS RUN COMPLETED\\nAnswer: '+d.answer+'\\nSteps: '+d.steps+'\\n\\nTRACE:\\n'+JSON.stringify(d.trace,null,2);
+   activity('Autonomous agent completed',d.steps+' actions executed and recorded');
    if(d.tool==='workspace_write'&&d.result){$('fileStatus').textContent='Agent committed '+d.result.path+' · '+d.result.commit;currentFileSha=d.result.sha}
   }else if(d.status==='review_required'){
-   $('agentProposal').textContent='CHANGE PROPOSED FOR REVIEW\\n'+d.summary+'\\n\\n'+JSON.stringify(d.args,null,2)+'\\n\\n'+d.reason;
+   $('agentProposal').textContent='CHANGE PROPOSED FOR REVIEW\\n'+d.summary+'\\n\\n'+JSON.stringify(d.proposal,null,2)+'\\n\\n'+d.reason;
    activity('Repository change prepared','Review required; nothing was merged or deployed');
   }else{
    $('agentProposal').textContent='AUTONOMOUS RUN RETURNED\\n'+JSON.stringify(d,null,2);
