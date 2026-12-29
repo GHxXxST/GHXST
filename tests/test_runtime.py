@@ -98,3 +98,63 @@ class RuntimeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def _create_task_for_lifecycle(self):
+        import json
+        plan = {
+            "summary": "Lifecycle test",
+            "tasks": [
+                {"title": f"Step {i}", "description": "Do work", "success_criteria": "Evidence saved",
+                 "risk": "low", "requires_approval": True, "status": "planned",
+                 "approved": False, "attempts": 0, "evidence": None, "last_error": None}
+                for i in range(3)
+            ],
+        }
+        c = main.db()
+        try:
+            cur = c.execute(
+                "INSERT INTO agent_tasks (objective, plan_json, status, created_at, updated_at) VALUES (?, ?, 'planned', ?, ?)",
+                ("Test lifecycle objective", json.dumps(plan), 1.0, 1.0),
+            )
+            c.commit()
+            return cur.lastrowid
+        finally:
+            c.close()
+
+    def test_step_requires_approval_and_persists_completion_evidence(self):
+        task_id = self._create_task_for_lifecycle()
+        with self.assertRaises(main.HTTPException) as error:
+            main.agent_task_step_start(task_id, 0)
+        self.assertEqual(error.exception.status_code, 409)
+        approved = main.agent_task_step_approve(task_id, 0, main.TaskStepApprovalBody(approved=True))
+        self.assertEqual(approved["step"]["status"], "approved")
+        started = main.agent_task_step_start(task_id, 0)
+        self.assertEqual(started["step"]["status"], "running")
+        self.assertEqual(started["step"]["attempts"], 1)
+        completed = main.agent_task_step_complete(task_id, 0, main.TaskStepEvidenceBody(evidence="Validated expected output"))
+        self.assertEqual(completed["step"]["status"], "completed")
+        detail = main.agent_task_detail(task_id)
+        self.assertEqual(detail["plan"]["tasks"][0]["evidence"], "Validated expected output")
+        self.assertEqual(detail["status"], "in_progress")
+
+    def test_failed_step_retry_clears_approval_and_requires_reapproval(self):
+        task_id = self._create_task_for_lifecycle()
+        main.agent_task_step_approve(task_id, 1, main.TaskStepApprovalBody(approved=True))
+        main.agent_task_step_start(task_id, 1)
+        failed = main.agent_task_step_fail(task_id, 1, main.TaskStepFailureBody(error="Temporary dependency failure"))
+        self.assertEqual(failed["status"], "failed")
+        reset = main.agent_task_step_retry(task_id, 1)
+        self.assertEqual(reset["step"]["status"], "planned")
+        self.assertFalse(reset["step"]["approved"])
+        self.assertEqual(reset["status"], "planned")
+        with self.assertRaises(main.HTTPException) as error:
+            main.agent_task_step_start(task_id, 1)
+        self.assertEqual(error.exception.status_code, 409)
+
+    def test_task_detail_and_missing_step_are_handled(self):
+        task_id = self._create_task_for_lifecycle()
+        self.assertEqual(main.agent_task_detail(task_id)["id"], task_id)
+        with self.assertRaises(main.HTTPException) as error:
+            main.agent_task_step_approve(task_id, 99, main.TaskStepApprovalBody(approved=True))
+        self.assertEqual(error.exception.status_code, 404)
