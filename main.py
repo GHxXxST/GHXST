@@ -45,6 +45,12 @@ def db():
         id INTEGER PRIMARY KEY, objective TEXT NOT NULL, plan_json TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'planned', created_at REAL NOT NULL
     )""")
+    task_columns = {r["name"] for r in c.execute("PRAGMA table_info(agent_tasks)")}
+    if "updated_at" not in task_columns:
+        c.execute("ALTER TABLE agent_tasks ADD COLUMN updated_at REAL")
+        c.execute("UPDATE agent_tasks SET updated_at=created_at WHERE updated_at IS NULL")
+    if "last_error" not in task_columns:
+        c.execute("ALTER TABLE agent_tasks ADD COLUMN last_error TEXT")
     c.commit()
     return c
 
@@ -82,6 +88,18 @@ def generate(prompt: str, max_tokens: Optional[int] = None) -> str:
 
 class AgentPlanBody(BaseModel):
     objective: str = Field(min_length=5, max_length=4000)
+
+
+class TaskStepApprovalBody(BaseModel):
+    approved: bool
+
+
+class TaskStepEvidenceBody(BaseModel):
+    evidence: str = Field(min_length=1, max_length=2000)
+
+
+class TaskStepFailureBody(BaseModel):
+    error: str = Field(min_length=1, max_length=1000)
 
 
 class Body(BaseModel):
@@ -209,6 +227,11 @@ def agent_plan(body: AgentPlanBody):
                 "success_criteria": str(item.get("success_criteria", "")).strip()[:500],
                 "risk": item.get("risk", "medium"),
                 "requires_approval": True,
+                "status": "planned",
+                "approved": False,
+                "attempts": 0,
+                "evidence": None,
+                "last_error": None,
             }
             if not task["title"] or not task["description"] or not task["success_criteria"]:
                 raise ValueError("Task fields are incomplete.")
@@ -221,8 +244,8 @@ def agent_plan(body: AgentPlanBody):
     c = db()
     try:
         cur = c.execute(
-            "INSERT INTO agent_tasks (objective, plan_json, status, created_at) VALUES (?, ?, 'planned', ?)",
-            (objective, json.dumps(plan), time.time()),
+            "INSERT INTO agent_tasks (objective, plan_json, status, created_at, updated_at) VALUES (?, ?, 'planned', ?, ?)",
+            (objective, json.dumps(plan), time.time(), time.time()),
         )
         c.commit()
         return {"id": cur.lastrowid, "status": "planned", "plan": plan,
@@ -236,13 +259,133 @@ def agent_tasks():
     c = db()
     try:
         rows = c.execute(
-            "SELECT id, objective, plan_json, status, created_at FROM agent_tasks ORDER BY id DESC LIMIT 50"
+            "SELECT id, objective, plan_json, status, created_at, updated_at, last_error FROM agent_tasks ORDER BY id DESC LIMIT 50"
         ).fetchall()
         return [{"id": row["id"], "objective": row["objective"],
                  "plan": json.loads(row["plan_json"]), "status": row["status"],
-                 "created_at": row["created_at"]} for row in rows]
+                 "created_at": row["created_at"], "updated_at": row["updated_at"],
+                 "last_error": row["last_error"]} for row in rows]
     finally:
         c.close()
+
+
+def _task_step_transition(task_id: int, step_index: int, transition: str, payload: dict):
+    c = db()
+    try:
+        c.execute("BEGIN IMMEDIATE")
+        row = c.execute(
+            "SELECT id, plan_json, status FROM agent_tasks WHERE id=?", (task_id,)
+        ).fetchone()
+        if row is None:
+            raise HTTPException(404, "Task not found.")
+        plan = json.loads(row["plan_json"])
+        tasks = plan.get("tasks", [])
+        if not isinstance(tasks, list) or step_index < 0 or step_index >= len(tasks):
+            raise HTTPException(404, "Task step not found.")
+        step = tasks[step_index]
+        status = step.get("status", "planned")
+        now = time.time()
+
+        if transition == "approve":
+            if status != "planned":
+                raise HTTPException(409, f"Cannot approve a step in {status} state.")
+            step["approved"] = bool(payload["approved"])
+            step["status"] = "approved" if payload["approved"] else "blocked"
+        elif transition == "start":
+            if status != "approved" or step.get("approved") is not True:
+                raise HTTPException(409, "Step requires explicit approval before it can start.")
+            step["status"] = "running"
+            step["attempts"] = int(step.get("attempts", 0)) + 1
+            step["last_error"] = None
+        elif transition == "complete":
+            if status != "running":
+                raise HTTPException(409, "Only a running step can be completed.")
+            step["status"] = "completed"
+            step["evidence"] = payload["evidence"].strip()[:2000]
+            step["last_error"] = None
+        elif transition == "fail":
+            if status != "running":
+                raise HTTPException(409, "Only a running step can be marked failed.")
+            step["status"] = "failed"
+            step["last_error"] = payload["error"].strip()[:1000]
+        elif transition == "retry":
+            if status not in ("failed", "blocked"):
+                raise HTTPException(409, "Only failed or blocked steps can be reset for review.")
+            step["status"] = "planned"
+            step["approved"] = False
+            step["evidence"] = None
+            step["last_error"] = None
+        else:
+            raise HTTPException(400, "Unsupported task transition.")
+
+        step_states = [item.get("status", "planned") for item in tasks]
+        if any(state == "failed" for state in step_states):
+            task_status = "failed"
+        elif all(state == "completed" for state in step_states):
+            task_status = "completed"
+        elif any(state in ("approved", "running", "completed") for state in step_states):
+            task_status = "in_progress"
+        elif any(state == "blocked" for state in step_states):
+            task_status = "blocked"
+        else:
+            task_status = "planned"
+        last_error = step.get("last_error")
+        c.execute(
+            "UPDATE agent_tasks SET plan_json=?, status=?, updated_at=?, last_error=? WHERE id=?",
+            (json.dumps(plan), task_status, now, last_error, task_id),
+        )
+        c.commit()
+        return {"id": task_id, "step_index": step_index, "step": step,
+                "status": task_status, "updated_at": now,
+                "execution": "Lifecycle state updated; this endpoint does not run tools."}
+    except Exception:
+        c.rollback()
+        raise
+    finally:
+        c.close()
+
+
+@app.get("/api/agent/tasks/{task_id}")
+def agent_task_detail(task_id: int):
+    c = db()
+    try:
+        row = c.execute(
+            "SELECT id, objective, plan_json, status, created_at, updated_at, last_error FROM agent_tasks WHERE id=?",
+            (task_id,),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(404, "Task not found.")
+        return {"id": row["id"], "objective": row["objective"],
+                "plan": json.loads(row["plan_json"]), "status": row["status"],
+                "created_at": row["created_at"], "updated_at": row["updated_at"],
+                "last_error": row["last_error"]}
+    finally:
+        c.close()
+
+
+@app.post("/api/agent/tasks/{task_id}/steps/{step_index}/approve")
+def agent_task_step_approve(task_id: int, step_index: int, body: TaskStepApprovalBody):
+    return _task_step_transition(task_id, step_index, "approve", {"approved": body.approved})
+
+
+@app.post("/api/agent/tasks/{task_id}/steps/{step_index}/start")
+def agent_task_step_start(task_id: int, step_index: int):
+    return _task_step_transition(task_id, step_index, "start", {})
+
+
+@app.post("/api/agent/tasks/{task_id}/steps/{step_index}/complete")
+def agent_task_step_complete(task_id: int, step_index: int, body: TaskStepEvidenceBody):
+    return _task_step_transition(task_id, step_index, "complete", {"evidence": body.evidence})
+
+
+@app.post("/api/agent/tasks/{task_id}/steps/{step_index}/fail")
+def agent_task_step_fail(task_id: int, step_index: int, body: TaskStepFailureBody):
+    return _task_step_transition(task_id, step_index, "fail", {"error": body.error})
+
+
+@app.post("/api/agent/tasks/{task_id}/steps/{step_index}/retry")
+def agent_task_step_retry(task_id: int, step_index: int):
+    return _task_step_transition(task_id, step_index, "retry", {})
 
 
 @app.post("/api/chat")
