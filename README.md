@@ -155,3 +155,15 @@ Repository writes remain behind the existing agent proposal and explicit approva
 - GET /api/agent/executions returns the latest 50 execution records and requires workspace authorization.
 - Execution records retain bounded result summaries; full action output is not copied wholesale into the audit log.
 - No shell, arbitrary URL fetch, secrets access, unrestricted filesystem, or automatic production deployment tool is registered. Workspace writes remain reviewable pull requests, not direct changes to main.
+
+
+## Persistent task lifecycle and recovery (Benchmark 007)
+
+- Task plans now initialize each step as `planned`, unapproved, with an attempt counter and evidence/error fields.
+- `GET /api/agent/tasks/{id}` retrieves one task and its full step state.
+- `POST /api/agent/tasks/{id}/steps/{index}/approve` records an explicit approval or blocks the step.
+- `POST .../start` refuses to start unless the step has been approved.
+- `POST .../complete` requires a running step and bounded completion evidence.
+- `POST .../fail` records a bounded failure reason; `POST .../retry` resets a failed or blocked step to planned and clears its approval, requiring fresh approval.
+- Task state is recalculated from step states and persisted transactionally in SQLite. The database migration preserves existing task records.
+- These endpoints track and recover workflow state; they do not execute tools. Actual tool execution remains in the Worker tool registry and its separate single-use approval flow.
