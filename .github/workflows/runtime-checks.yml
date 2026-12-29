@@ -2,7 +2,7 @@ name: GHXST runtime checks
 
 on:
   push:
-    branches: ["main", "ghxst/runtime-foundation", "feature/**", "benchmark-009-autonomous-safe-tools", "benchmark-010-continuous-operations"]
+    branches: ["main", "ghxst/runtime-foundation", "feature/**", "benchmark-009-autonomous-safe-tools", "benchmark-010-continuous-operations", "benchmark-011-persistent-goals"]
   pull_request:
     branches: ["main"]
   schedule:

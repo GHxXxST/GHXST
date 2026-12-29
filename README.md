@@ -210,3 +210,14 @@ This is continuous scheduled self-monitoring and improvement planning, not unbou
 The repository includes a Cloudflare Worker deployment workflow. To enable it, add a GitHub Actions repository secret named `CLOUDFLARE_API_TOKEN` with permission to edit/deploy Workers for the configured Cloudflare account. The workflow deploys `worker/wrangler.toml`, including its six-hour Cron Trigger. If the secret is absent, deployment is explicitly skipped rather than pretending it succeeded.
 
 For autonomous public-web research, configure `TAVILY_API_KEY` as a Cloudflare Worker secret separately. Repository workspace tools additionally require `GHXST_GITHUB_TOKEN` and `GHXST_WORKSPACE_KEY` Worker secrets with only the repository permissions required by the workspace integration. Never commit these values to source control.
+
+
+## Persistent autonomous objectives (Benchmark 011)
+
+- Operators can create durable research/maintenance objectives through the Test Center's Continuous Autonomy panel or the authenticated `POST /api/agent/goals` endpoint.
+- Objectives run on the six-hour Cloudflare Cron Trigger, respecting configured 6-, 12-, or 24-hour cadence.
+- Each scheduled cycle processes at most three due objectives and performs at most three bounded tool actions per objective.
+- Allowed scheduled actions: saved-knowledge search, configured public-web search, authorized repository listing/reading, and final reporting.
+- Every run is persisted with its trace, result, status, and timestamps. Operators can inspect objectives through authenticated `GET /api/agent/goals`.
+- The scheduler does not execute arbitrary shell commands, modify source, merge changes, deploy, access secrets, or perform destructive actions. Code fixes remain proposals for review and testing.
+- Public web research requires the `TAVILY_API_KEY` Worker secret; repository inspection requires the configured workspace key and GitHub token.
