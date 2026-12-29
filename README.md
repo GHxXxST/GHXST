@@ -58,6 +58,23 @@ Example chat request:
 
 The first response includes a generated `conversation_id`; send it with later messages to continue that conversation.
 
+## Autonomous task planning (Benchmark 005)
+
+- `POST /api/agent/plan` accepts an objective and asks the local model to produce a structured, ordered plan.
+- `GET /api/agent/tasks` lists the latest 50 persisted plans.
+- Plans are validated and stored in SQLite. Malformed model output is rejected without saving.
+- Planning is not execution: this milestone does not run tools, access external targets, or modify project files.
+- Every task is marked as requiring separate approval before any future tool execution. Security-testing plans must be scoped to systems the operator owns or is explicitly authorized to assess, including isolated labs and CTFs.
+- Task records survive process restarts through the existing SQLite database.
+
+Example request:
+
+```json
+{"objective":"Audit my local demo API for authentication and input-validation weaknesses"}
+```
+
+Benchmark 005 starts with durable planning and review. Autonomous execution, recovery, and tool orchestration require separate implementation and tests.
+
 ## Learning is not model training
 
 The learning cycle generates a draft lesson, critiques it, and stores a revised note in SQLite. It does **not** fine-tune or change the GGUF model weights. Real fine-tuning requires a separate dataset, training pipeline, and suitable compute.
