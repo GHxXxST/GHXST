@@ -193,29 +193,24 @@ $('selfImproveWorker').onclick=()=>startSelfImprovement('worker/src/index.js');
 $('agentReject').onclick=()=>{pendingAgentApproval=null;$('agentProposal').textContent='Proposal rejected. No action was executed.';$('agentApprove').classList.add('hidden');$('agentReject').classList.add('hidden')};
 $('agentPlan').onclick=async()=>{
  const task=$('agentTask').value.trim();if(!task)return;
- $('agentPlan').disabled=true;$('agentProposal').textContent='Planning…';pendingAgentApproval=null;
+ $('agentPlan').disabled=true;$('agentProposal').textContent='Working autonomously…';pendingAgentApproval=null;
+ $('agentApprove').classList.add('hidden');$('agentReject').classList.add('hidden');
  try{
   let context='';
-  if(currentFile&&currentFileSha)context='Current open file: '+currentFile+'\nCurrent GitHub SHA: '+currentFileSha+'\nCurrent file content:\n'+$('fileEditor').value;
-  const d=await api('/api/agent/plan',{task,context});
-  pendingAgentApproval=d.approval_id;
-  $('agentProposal').textContent='PROPOSED TOOL: '+d.tool+'\n\n'+d.summary+'\n\nARGUMENTS / PREVIEW:\n'+JSON.stringify(d.args,null,2)+'\n\nExpires: '+d.expires_at+'\n\nReview the complete proposal before approving.';
-  $('agentApprove').classList.remove('hidden');$('agentReject').classList.remove('hidden');
-  activity('Agent proposal ready','Waiting for your explicit approval');
- }catch(e){$('agentProposal').textContent='Planning failed: '+e.message;activity('Agent planning failed',e.message)}
+  if(currentFile&&currentFileSha)context='Current open file: '+currentFile+'\\nCurrent GitHub SHA: '+currentFileSha+'\\nCurrent file content:\\n'+$('fileEditor').value;
+  const d=await api('/api/agent/loop',{task,context});
+  if(d.status==='completed'){
+   $('agentProposal').textContent='AUTONOMOUS RUN COMPLETED\\nAnswer: '+d.answer+'\\nSteps: '+d.steps+'\\n\\nTRACE:\\n'+JSON.stringify(d.trace,null,2);
+   activity('Autonomous agent completed',d.steps+' actions executed and recorded');
+   if(d.tool==='workspace_write'&&d.result){$('fileStatus').textContent='Agent committed '+d.result.path+' · '+d.result.commit;currentFileSha=d.result.sha}
+  }else if(d.status==='review_required'){
+   $('agentProposal').textContent='CHANGE PROPOSED FOR REVIEW\\n'+d.summary+'\\n\\n'+JSON.stringify(d.proposal,null,2)+'\\n\\n'+d.reason;
+   activity('Repository change prepared','Review required; nothing was merged or deployed');
+  }else{
+   $('agentProposal').textContent='AUTONOMOUS RUN RETURNED\\n'+JSON.stringify(d,null,2);
+  }
+ }catch(e){$('agentProposal').textContent='Autonomous run failed: '+e.message;activity('Autonomous run failed',e.message)}
  finally{$('agentPlan').disabled=false}
-};
-$('agentApprove').onclick=async()=>{
- if(!pendingAgentApproval)return;
- $('agentApprove').disabled=true;$('agentProposal').textContent+='\n\nExecuting approved action…';
- try{
-  const d=await api('/api/agent/execute',{approval_id:pendingAgentApproval,approved:true});
-  $('agentProposal').textContent='EXECUTION CONFIRMED\n'+JSON.stringify(d.result,null,2);
-  activity('Agent action executed',d.tool+' completed and recorded');
-  if(d.tool==='workspace_write'){$('fileStatus').textContent='Agent committed '+d.result.path+' · '+d.result.commit;currentFileSha=d.result.sha}
-  pendingAgentApproval=null;$('agentApprove').classList.add('hidden');$('agentReject').classList.add('hidden');
- }catch(e){$('agentProposal').textContent='Execution failed: '+e.message;activity('Agent execution failed',e.message)}
- finally{$('agentApprove').disabled=false}
 };
 
 async function refreshPersistentTasks(){
