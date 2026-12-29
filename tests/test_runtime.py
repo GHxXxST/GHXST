@@ -96,10 +96,6 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("conversation_id", columns)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def _create_task_for_lifecycle(self):
         import json
         plan = {
@@ -158,3 +154,7 @@ if __name__ == "__main__":
         with self.assertRaises(main.HTTPException) as error:
             main.agent_task_step_approve(task_id, 99, main.TaskStepApprovalBody(approved=True))
         self.assertEqual(error.exception.status_code, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()
