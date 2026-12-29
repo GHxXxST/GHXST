@@ -11,14 +11,26 @@ function mockDatabase({ expiresAt = new Date(Date.now() + 60_000).toISOString() 
     action_json: JSON.stringify({ tool: "answer", args: { text: "approval accepted once" } }),
     expires_at: expiresAt,
   };
+  const executions = [];
   return {
     state,
+    executions,
     prepare(sql) {
       const statement = {
         async run() { return { meta: { changes: 0 } }; },
         bind(...values) {
           return {
             async run() {
+              if (sql.includes("INSERT INTO ghxst_agent_execution_log")) {
+                executions.push({ approval_id: values[1], tool: values[2], status: values[3], result_json: values[4], error: values[5] });
+                return { meta: { changes: 1 } };
+              }
+              if (sql.includes("UPDATE ghxst_agent_execution_log")) {
+                const item = executions.find((entry) => entry.approval_id === values[0] && entry.status === "running");
+                if (item && sql.includes("SET tool=")) item.tool = values[1];
+                else if (item) { item.status = values[1]; item.result_json = values[2]; item.error = values[3]; }
+                return { meta: { changes: item ? 1 : 0 } };
+              }
               if (sql.includes("SET status='executed'")) {
                 const changed = state.status === "executing";
                 if (changed) state.status = "executed";
@@ -71,6 +83,9 @@ test("one approval cannot be consumed by two concurrent execute requests", async
   const bodies = await Promise.all(responses.map((response) => response.clone().text()));
   assert.deepEqual(statuses, [200, 409], "Unexpected responses: " + bodies.join(" | "));
   assert.equal(DB.state.status, "executed");
+  assert.equal(DB.executions.length, 1);
+  assert.equal(DB.executions[0].status, "completed");
+  assert.equal(DB.executions[0].tool, "answer");
   const success = responses.find((response) => response.status === 200);
   assert.equal((await success.json()).result.text, "approval accepted once");
 });
@@ -86,4 +101,17 @@ test("authorized direct workspace-write capability remains available", () => {
   assert.ok(source.includes('if(url.pathname==="/api/workspace/write"&&request.method==="POST")'));
   const route = source.slice(source.indexOf('if(url.pathname==="/api/workspace/write"&&request.method==="POST")'));
   assert.ok(route.indexOf('if(!workspaceAuthorized(request,env))') < route.indexOf('githubRequest(env,path,{method:"PUT"'));
+});
+
+
+test("tool registry exposes only bounded registered capabilities", async () => {
+  const response = await worker.fetch(new Request("https://ghxst.test/api/agent/tools", {
+    headers: { Origin: "https://ghxst-workspace.onrender.com" },
+  }), {});
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  const names = body.tools.map((tool) => tool.name);
+  assert.deepEqual(names, ["answer", "knowledge_search", "workspace_list", "workspace_read", "workspace_write"]);
+  assert.match(body.execution, /single-use approval/);
+  assert.doesNotMatch(names.join(" "), /shell|fetch_url|secrets/);
 });

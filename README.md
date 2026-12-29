@@ -144,3 +144,14 @@ The Cloudflare Worker also exposes read-only inspection endpoints under `/api/to
 - `POST /api/tools/tests/run` — requires the existing workspace access key and GitHub token; dispatches the runtime test workflow on `main`.
 
 Repository writes remain behind the existing agent proposal and explicit approval flow. Public read-only inspection does not grant write access or expose secret values. The Worker still cannot inspect its own deployed bundle or model weights; it inspects the repository source that is available on GitHub.
+
+
+## Controlled tool orchestration (Benchmark 006)
+
+- GET /api/agent/tools publishes the explicit tool registry and intended scope.
+- Registered tools: bounded answer generation, saved-knowledge search, allowlisted workspace listing/reading, and version-checked workspace writes that create a review branch and pull request.
+- POST /api/agent/plan validates model-proposed tool names and argument shapes before creating a short-lived approval.
+- POST /api/agent/execute revalidates the stored action at execution time, atomically consumes its approval, executes only a registered tool, and records completion or failure.
+- GET /api/agent/executions returns the latest 50 execution records and requires workspace authorization.
+- Execution records retain bounded result summaries; full action output is not copied wholesale into the audit log.
+- No shell, arbitrary URL fetch, secrets access, unrestricted filesystem, or automatic production deployment tool is registered. Workspace writes remain reviewable pull requests, not direct changes to main.
