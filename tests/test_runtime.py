@@ -16,6 +16,33 @@ class RuntimeTests(unittest.TestCase):
         main.DB_PATH = self.old_db_path
         self.tmp.cleanup()
 
+
+    def test_agent_plan_persists_reviewable_tasks_without_execution(self):
+        import json
+
+        plan = {
+            "summary": "Inspect a sample application safely",
+            "tasks": [
+                {"title": f"Task {i}", "description": "Review evidence", "success_criteria": "Evidence recorded", "risk": "low", "requires_approval": False}
+                for i in range(1, 4)
+            ],
+        }
+        with patch.object(main, "generate", return_value=json.dumps(plan)):
+            result = main.agent_plan(main.AgentPlanBody(objective="Audit my test application"))
+        self.assertEqual(result["status"], "planned")
+        self.assertIn("No tools were executed", result["execution"])
+        self.assertTrue(all(task["requires_approval"] for task in result["plan"]["tasks"]))
+        saved = main.agent_tasks()
+        self.assertEqual(len(saved), 1)
+        self.assertEqual(saved[0]["objective"], "Audit my test application")
+
+    def test_agent_plan_rejects_invalid_model_output_without_saving(self):
+        with patch.object(main, "generate", return_value="not JSON"):
+            with self.assertRaises(main.HTTPException) as error:
+                main.agent_plan(main.AgentPlanBody(objective="Plan a useful task"))
+        self.assertEqual(error.exception.status_code, 502)
+        self.assertEqual(main.agent_tasks(), [])
+
     def test_chat_keeps_context_between_turns(self):
         prompts = []
 

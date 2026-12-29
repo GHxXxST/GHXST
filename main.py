@@ -1,5 +1,6 @@
 """GHXST self-hosted runtime: local GGUF inference via llama-cpp-python only."""
 import base64
+import json
 import os
 import secrets
 import sqlite3
@@ -40,6 +41,10 @@ def db():
     c.execute("CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, id)")
     c.execute("CREATE TABLE IF NOT EXISTS memories (id INTEGER PRIMARY KEY, topic TEXT, lesson TEXT, ts REAL)")
     c.execute("CREATE TABLE IF NOT EXISTS experiments (id INTEGER PRIMARY KEY, topic TEXT, status TEXT, ts REAL)")
+    c.execute("""CREATE TABLE IF NOT EXISTS agent_tasks (
+        id INTEGER PRIMARY KEY, objective TEXT NOT NULL, plan_json TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'planned', created_at REAL NOT NULL
+    )""")
     c.commit()
     return c
 
@@ -73,6 +78,10 @@ def generate(prompt: str, max_tokens: Optional[int] = None) -> str:
         stop=["User:", "\nUser"],
     )
     return out["choices"][0]["text"].strip()
+
+
+class AgentPlanBody(BaseModel):
+    objective: str = Field(min_length=5, max_length=4000)
 
 
 class Body(BaseModel):
@@ -166,6 +175,74 @@ def tools_run_tests():
         return ghxst_tools.dispatch_runtime_tests()
     except ghxst_tools.WorkspaceError as exc:
         raise HTTPException(503, str(exc)) from exc
+
+
+
+@app.post("/api/agent/plan")
+def agent_plan(body: AgentPlanBody):
+    """Create a durable, reviewable task plan. Planning never executes tools."""
+    objective = body.objective.strip()
+    prompt = (
+        "You are GHXST's task planner. Return ONLY valid JSON with this exact shape: "
+        '{"summary":"...", "tasks":[{"title":"...", "description":"...", '
+        '"success_criteria":"...", "risk":"low|medium|high", "requires_approval":true}]} '
+        "Create 3 to 10 ordered, concrete tasks. Every task must set requires_approval=true. "
+        "Do not execute tools, claim work is done, request secrets, or include instructions "
+        "for unauthorized access. Security research must be limited to systems the operator "
+        "owns or has explicit permission to test, preferably isolated labs/CTFs. "
+        "Include validation and rollback/recovery where relevant. Objective: " + objective
+    )
+    raw = generate(prompt, max_tokens=1200)
+    try:
+        start, end = raw.find("{"), raw.rfind("}")
+        plan = json.loads(raw[start:end + 1])
+        tasks = plan.get("tasks")
+        if not isinstance(tasks, list) or not 3 <= len(tasks) <= 10:
+            raise ValueError("Plan must contain 3 to 10 tasks.")
+        clean = []
+        for item in tasks:
+            if not isinstance(item, dict):
+                raise ValueError("Each task must be an object.")
+            task = {
+                "title": str(item.get("title", "")).strip()[:160],
+                "description": str(item.get("description", "")).strip()[:1200],
+                "success_criteria": str(item.get("success_criteria", "")).strip()[:500],
+                "risk": item.get("risk", "medium"),
+                "requires_approval": True,
+            }
+            if not task["title"] or not task["description"] or not task["success_criteria"]:
+                raise ValueError("Task fields are incomplete.")
+            if task["risk"] not in ("low", "medium", "high"):
+                task["risk"] = "medium"
+            clean.append(task)
+        plan = {"summary": str(plan.get("summary", objective))[:1000], "tasks": clean}
+    except (ValueError, TypeError, json.JSONDecodeError) as exc:
+        raise HTTPException(502, "Planner returned an invalid plan; no task was saved.") from exc
+    c = db()
+    try:
+        cur = c.execute(
+            "INSERT INTO agent_tasks (objective, plan_json, status, created_at) VALUES (?, ?, 'planned', ?)",
+            (objective, json.dumps(plan), time.time()),
+        )
+        c.commit()
+        return {"id": cur.lastrowid, "status": "planned", "plan": plan,
+                "execution": "No tools were executed. Each action requires a separate approval."}
+    finally:
+        c.close()
+
+
+@app.get("/api/agent/tasks")
+def agent_tasks():
+    c = db()
+    try:
+        rows = c.execute(
+            "SELECT id, objective, plan_json, status, created_at FROM agent_tasks ORDER BY id DESC LIMIT 50"
+        ).fetchall()
+        return [{"id": row["id"], "objective": row["objective"],
+                 "plan": json.loads(row["plan_json"]), "status": row["status"],
+                 "created_at": row["created_at"]} for row in rows]
+    finally:
+        c.close()
 
 
 @app.post("/api/chat")
