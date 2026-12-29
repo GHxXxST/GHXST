@@ -14,7 +14,8 @@ function mockDatabase({ expiresAt = new Date(Date.now() + 60_000).toISOString() 
   return {
     state,
     prepare(sql) {
-      return {
+      const statement = {
+        async run() { return { meta: { changes: 0 } }; },
         bind(...values) {
           return {
             async run() {
@@ -43,6 +44,7 @@ function mockDatabase({ expiresAt = new Date(Date.now() + 60_000).toISOString() 
           };
         },
       };
+      return statement;
     },
   };
 }
