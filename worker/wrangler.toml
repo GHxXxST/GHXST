@@ -10,3 +10,6 @@ binding = "AI"
 binding = "DB"
 database_name = "ghxst-db"
 database_id = "09bcbf5b-d90a-4e4a-8383-a363e9233539"
+
+[triggers]
+crons = ["0 */6 * * *"]
