@@ -1,5 +1,6 @@
 """GHXST self-hosted runtime: local GGUF inference via llama-cpp-python only."""
 import base64
+import json
 import os
 import secrets
 import sqlite3
