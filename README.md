@@ -167,3 +167,15 @@ Repository writes remain behind the existing agent proposal and explicit approva
 - `POST .../fail` records a bounded failure reason; `POST .../retry` resets a failed or blocked step to planned and clears its approval, requiring fresh approval.
 - Task state is recalculated from step states and persisted transactionally in SQLite. The database migration preserves existing task records.
 - These endpoints track and recover workflow state; they do not execute tools. Actual tool execution remains in the Worker tool registry and its separate single-use approval flow.
+
+
+## Cloudflare persistent task lifecycle (Benchmark 008)
+
+The Cloudflare Worker mirrors the FastAPI task lifecycle in D1, without requiring the paid Render backend:
+- `POST /api/agent/tasks/plan` creates and persists a 3–10 step plan; planning never executes tools.
+- `GET /api/agent/tasks` lists the latest 50 tasks; `GET /api/agent/tasks/:id` retrieves one task.
+- `POST /api/agent/tasks/:id/steps/:index/approve` explicitly approves or blocks a planned step.
+- `/start`, `/complete`, `/fail`, and `/retry` transitions track progress, evidence, errors, and attempts.
+- Each step must be approved before start; completion requires evidence; retry clears approval and requires fresh review.
+- D1 updates use compare-and-swap on the stored plan JSON to reject concurrent stale transitions. Existing single-use tool approvals and execution logging remain unchanged.
+- Task lifecycle state is separate from tool execution. Starting a task step does not run a tool; execution continues through the existing approved `/api/agent/execute` flow.
