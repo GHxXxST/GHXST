@@ -190,3 +190,16 @@ The Cloudflare Worker mirrors the FastAPI task lifecycle in D1, without requirin
 - Repository writes remain review-required and are never auto-merged or deployed. GHXST may prepare a version-checked change for review, but production deployment and destructive external changes are not autonomous actions.
 - The tool registry is explicit; model output cannot invent new tools, paths, credentials, or permissions. No arbitrary shell, unrestricted filesystem, secret access, or unbounded network access is exposed.
 - The existing `/api/agent/plan` and `/api/agent/execute` approval workflow remains available for legacy clients. New autonomous clients should use `/api/agent/loop` for multi-step work or `/api/agent/run` for a single action.
+
+## Continuous autonomous operations (Benchmark 010 — in progress)
+
+- Cloudflare Cron invokes a bounded maintenance cycle every six hours.
+- Each cycle checks the D1 knowledge store, task store, recent task/execution status counts, and the current public GitHub `main` revision.
+- Workers AI produces a concise health assessment and prioritized, reviewable next actions from that verified snapshot.
+- Each run is persisted in D1 with timestamps, status, source revision, report, and any failure.
+- Authenticated operators can inspect the latest 20 runs at `GET /api/agent/maintenance` using the configured workspace authorization key.
+- A daily GitHub Actions schedule reruns syntax, browser, Worker concurrency, task lifecycle, maintenance wiring, and Python regression tests.
+- The maintenance analyst reports recommendations; it does not silently rewrite source, merge pull requests, deploy production, access secrets, or make external changes. Repository modifications remain version-controlled and reviewable.
+- Scheduled execution requires the Cloudflare Worker to be deployed with the updated `worker/wrangler.toml` Cron Trigger and D1/Workers AI bindings.
+
+This is continuous scheduled self-monitoring and improvement planning, not unbounded background execution or automatic model-weight training.
