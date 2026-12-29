@@ -66,7 +66,8 @@ test("one approval cannot be consumed by two concurrent execute requests", async
     worker.fetch(executeRequest(), env),
   ]);
   const statuses = responses.map((response) => response.status).sort((a, b) => a - b);
-  assert.deepEqual(statuses, [200, 409]);
+  const bodies = await Promise.all(responses.map((response) => response.clone().text()));
+  assert.deepEqual(statuses, [200, 409], "Unexpected responses: " + bodies.join(" | "));
   assert.equal(DB.state.status, "executed");
   const success = responses.find((response) => response.status === 200);
   assert.equal((await success.json()).result.text, "approval accepted once");
@@ -75,6 +76,6 @@ test("one approval cannot be consumed by two concurrent execute requests", async
 test("expired approvals cannot be claimed", async () => {
   const DB = mockDatabase({ expiresAt: new Date(Date.now() - 60_000).toISOString() });
   const response = await worker.fetch(executeRequest(), { DB });
-  assert.equal(response.status, 409);
+  assert.equal(response.status, 409, await response.clone().text());
   assert.equal(DB.state.status, "pending");
 });
