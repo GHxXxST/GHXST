@@ -36,5 +36,7 @@ jobs:
           Path("/tmp/ghxst-inline.js").write_text(inline[0], encoding="utf-8")
           PY
           node --check /tmp/ghxst-inline.js
+      - name: Run Cloudflare Worker approval concurrency tests
+        run: node --test tests/test_worker_approval.mjs
       - name: Run runtime regression tests
         run: python -m unittest discover -s tests -v
