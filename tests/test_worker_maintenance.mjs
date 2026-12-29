@@ -26,3 +26,29 @@ test("maintenance history is protected by workspace authorization", () => {
   assert.match(route, /workspaceAuthorized\(request,env\)/);
   assert.match(route, /ORDER BY started_at DESC LIMIT 20/);
 });
+
+test("persistent autonomous goals are stored with bounded cadence and execution history", () => {
+  assert.match(source, /CREATE TABLE IF NOT EXISTS ghxst_autonomous_goals/);
+  assert.match(source, /CREATE TABLE IF NOT EXISTS ghxst_autonomous_goal_runs/);
+  assert.match(source, /cadence_hours/);
+  assert.match(source, /runAutonomousGoalCycles\(env, scheduledAt\)/);
+  assert.match(source, /LIMIT 3/);
+  assert.match(source, /step<3/);
+});
+
+test("persistent goal management requires workspace authorization", () => {
+  const start = source.indexOf('if(url.pathname==="/api/agent/goals"&&request.method==="GET")');
+  const end = source.indexOf('if(url.pathname==="/api/agent/maintenance"', start);
+  const routes = source.slice(start, end);
+  assert.match(routes, /workspaceAuthorized\(request,env\)/);
+  assert.match(routes, /cadence_hours/);
+  assert.match(routes, /\[6,12,24\]/);
+});
+
+test("scheduled autonomous goals cannot write, deploy, or perform destructive actions", () => {
+  const start = source.indexOf("async function runAutonomousGoalCycles");
+  const end = source.indexOf("async function runScheduledMaintenance", start);
+  const cycle = source.slice(start, end);
+  assert.match(cycle, /\["answer","knowledge_search","web_search","workspace_list","workspace_read"\]/);
+  assert.doesNotMatch(cycle, /workspace_write|delete|deploy/i);
+});
