@@ -419,6 +419,14 @@ export default {
       {name:"workspace_write",description:"Create a version-checked review-branch change; authorization and single-use approval required."}
     ],execution:"The /api/agent/run route autonomously executes bounded answer, knowledge search, live web search, and authorized allowlisted workspace reads with execution logging. Repository writes are review-required and never auto-merged or deployed. Shell execution, arbitrary URLs, secrets access, and unrestricted filesystem access are not registered tools."},200,origin);
   }
+  if(url.pathname==="/api/agent/maintenance"&&request.method==="GET"){
+    if(!workspaceAuthorized(request,env))return response({detail:"Workspace authorization required to view maintenance reports."},401,origin);
+    try{
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS ghxst_autonomy_maintenance (id TEXT PRIMARY KEY, scheduled_at TEXT NOT NULL, started_at TEXT NOT NULL, completed_at TEXT, status TEXT NOT NULL, source_revision TEXT, report TEXT, error TEXT)").run();
+      const rows=await env.DB.prepare("SELECT id,scheduled_at,started_at,completed_at,status,source_revision,report,error FROM ghxst_autonomy_maintenance ORDER BY started_at DESC LIMIT 20").all();
+      return response({items:(rows.results||[]).map(x=>({...x,report:x.report?JSON.parse(x.report):null}))},200,origin);
+    }catch(e){return response({detail:"Maintenance history unavailable: "+String(e.message||e).slice(0,180)},503,origin)}
+  }
   if(url.pathname==="/api/agent/executions"&&request.method==="GET"){
     if(!workspaceAuthorized(request,env))return response({detail:"Workspace authorization required to view execution history."},401,origin);
     try{await ensureAgentExecutionLog(env);const rows=await env.DB.prepare("SELECT id,approval_id,tool,status,result_json,error,created_at FROM ghxst_agent_execution_log ORDER BY created_at DESC LIMIT 50").all();return response({items:(rows.results||[]).map(x=>({id:x.id,approval_id:x.approval_id,tool:x.tool,status:x.status,result:x.result_json?JSON.parse(x.result_json):null,error:x.error,created_at:x.created_at}))},200,origin)}
