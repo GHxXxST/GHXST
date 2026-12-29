@@ -81,3 +81,9 @@ test("expired approvals cannot be claimed", async () => {
   assert.equal(response.status, 409, await response.clone().text());
   assert.equal(DB.state.status, "pending");
 });
+
+test("authorized direct workspace-write capability remains available", () => {
+  assert.ok(source.includes('if(url.pathname==="/api/workspace/write"&&request.method==="POST")'));
+  const route = source.slice(source.indexOf('if(url.pathname==="/api/workspace/write"&&request.method==="POST")'));
+  assert.ok(route.indexOf('if(!workspaceAuthorized(request,env))') < route.indexOf('githubRequest(env,path,{method:"PUT"'));
+});
