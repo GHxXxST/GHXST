@@ -183,9 +183,10 @@ The Cloudflare Worker mirrors the FastAPI task lifecycle in D1, without requirin
 ## Autonomous tool execution (Benchmark 009 — in progress)
 
 - `POST /api/agent/run` lets GHXST choose and execute a bounded registered tool in one request, without a separate per-tool approval for routine actions.
+- `POST /api/agent/loop` lets GHXST chain up to five registered tool actions, use each result as evidence for the next step, and return a final answer without per-tool approval.
 - Autonomous tools: bounded answer generation, saved-knowledge search, live web search (requires the `TAVILY_API_KEY` Worker secret), and authorized allowlisted repository listing/reading.
 - Each action is recorded in the execution log with its tool, status, bounded result, or failure.
 - Repository access still requires the configured workspace authorization key.
 - Repository writes remain review-required and are never auto-merged or deployed. GHXST may prepare a version-checked change for review, but production deployment and destructive external changes are not autonomous actions.
 - The tool registry is explicit; model output cannot invent new tools, paths, credentials, or permissions. No arbitrary shell, unrestricted filesystem, secret access, or unbounded network access is exposed.
-- The existing `/api/agent/plan` and `/api/agent/execute` approval workflow remains available for legacy clients. New autonomous clients should use `/api/agent/run` for routine tool use.
+- The existing `/api/agent/plan` and `/api/agent/execute` approval workflow remains available for legacy clients. New autonomous clients should use `/api/agent/loop` for multi-step work or `/api/agent/run` for a single action.
