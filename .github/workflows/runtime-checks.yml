@@ -2,7 +2,7 @@ name: GHXST runtime checks
 
 on:
   push:
-    branches: ["main", "ghxst/runtime-foundation", "feature/**"]
+    branches: ["main", "ghxst/runtime-foundation", "feature/**", "benchmark-009-autonomous-safe-tools"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
