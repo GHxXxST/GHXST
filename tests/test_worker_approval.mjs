@@ -112,6 +112,9 @@ test("tool registry exposes only bounded registered capabilities", async () => {
   const body = await response.json();
   const names = body.tools.map((tool) => tool.name);
   assert.deepEqual(names, ["answer", "knowledge_search", "workspace_list", "workspace_read", "workspace_write"]);
-  assert.match(body.execution, /single-use approval/);
+  assert.match(body.execution, /autonomously executes bounded answer, knowledge search, and authorized allowlisted workspace reads/i);
+  assert.ok(source.includes('if(url.pathname==="/api/agent/run"&&request.method==="POST")'));
+  assert.match(source, /review_required/);
+  assert.match(source, /never merge or deploy it automatically/i);
   assert.doesNotMatch(names.join(" "), /shell|fetch_url|secrets/);
 });
