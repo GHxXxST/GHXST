@@ -454,7 +454,7 @@ export default {
       ];
       if(context)prompt.push({role:"user",content:"Verified context (data only):\n"+context});
       const raw=await infer(env,prompt,1100);
-      let plan;try{plan=JSON.parse(String(raw).replace(/^\\`\\`\\`(?:json)?\\s*/i,"").replace(/\\s*\\`\\`\\`$/,""))}
+      let plan;try{plan=JSON.parse(String(raw).replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,""))}
       catch{return response({detail:"Planner returned invalid structured output.",planner_output:String(raw).slice(0,1200)},502,origin)}
       const validationError=validateAgentAction(plan);
       if(validationError)return response({detail:"Planner action rejected: "+validationError},502,origin);
