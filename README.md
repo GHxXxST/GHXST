@@ -203,3 +203,10 @@ The Cloudflare Worker mirrors the FastAPI task lifecycle in D1, without requirin
 - Scheduled execution requires the Cloudflare Worker to be deployed with the updated `worker/wrangler.toml` Cron Trigger and D1/Workers AI bindings.
 
 This is continuous scheduled self-monitoring and improvement planning, not unbounded background execution or automatic model-weight training.
+
+
+### Enable production deployment
+
+The repository includes a Cloudflare Worker deployment workflow. To enable it, add a GitHub Actions repository secret named `CLOUDFLARE_API_TOKEN` with permission to edit/deploy Workers for the configured Cloudflare account. The workflow deploys `worker/wrangler.toml`, including its six-hour Cron Trigger. If the secret is absent, deployment is explicitly skipped rather than pretending it succeeded.
+
+For autonomous public-web research, configure `TAVILY_API_KEY` as a Cloudflare Worker secret separately. Repository workspace tools additionally require `GHXST_GITHUB_TOKEN` and `GHXST_WORKSPACE_KEY` Worker secrets with only the repository permissions required by the workspace integration. Never commit these values to source control.
