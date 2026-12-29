@@ -27,7 +27,8 @@ function mockDatabase({ expiresAt = new Date(Date.now() + 60_000).toISOString() 
               }
               if (sql.includes("UPDATE ghxst_agent_execution_log")) {
                 const item = executions.find((entry) => entry.approval_id === values[0] && entry.status === "running");
-                if (item) { item.status = values[1]; item.result_json = values[2]; item.error = values[3]; }
+                if (item && sql.includes("SET tool=")) item.tool = values[1];
+                else if (item) { item.status = values[1]; item.result_json = values[2]; item.error = values[3]; }
                 return { meta: { changes: item ? 1 : 0 } };
               }
               if (sql.includes("SET status='executed'")) {
